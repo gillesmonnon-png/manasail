@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ManaSail VHF-ASN</title>
+<meta name="claude:search" content="Simulateur de VHF marine avec ASN (appel sélectif numérique) pour une salle de classe : chaque tablette devient un poste radio, on s'appelle en ASN et en voix avec l'alternat, et le formateur joue la station côtière depuis une console. Entraînement aux procédures GMDSS, SRC et CRR : détresse, urgence, sécurité, appels individuels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un vrai poste radio de bord, sérieux, lisible en mer, sans fioritures.
+   IDEA: la façade d'une VHF-ASN fixe encastrée dans une console de table à cartes.
+   PICTURE: le poste lui-même, grand, avec son écran LCD ambre, ses touches et son capot rouge DISTRESS.
+   COLOUR and TYPE: boîtier noir mat, LCD ambre, rouge détresse, magenta ManaSail ; Barlow et une police d'afficheur.
+   LAYOUT: le poste à gauche, le journal ASN et la mission à droite ; empilé en portrait. */
+:root{--case:#16191c;--case2:#22272b;--edge:#33393e;--lcd:#c9b46a;--lcdInk:#1f1a08;--lcdDim:#8c7d45;--red:#d4291f;--amber:#ffb000;--ok:#2f9e5b;--pink:#c2187a;--ink:#eef3f5;--quiet:#9aa8af;--paper:#f6f9fa;--paperInk:#10232c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#0d1012;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+input,select{font:inherit;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.join{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 30% 20%,#1d2a31,#0d1012 70%);overflow-y:auto;z-index:5}
+.join[hidden]{display:none}
+.jcard{background:var(--paper);color:var(--paperInk);border-radius:18px;max-width:760px;width:100%;padding:clamp(18px,3vw,30px);box-shadow:0 20px 60px #000a}
+.jcard h1{font:700 34px/1.05 Barlow;margin:0 0 6px;text-wrap:balance}
+.jcard p{margin:0 0 16px;color:#4c6470;max-width:60ch}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.roles button{background:#e3edf0;color:var(--paperInk);text-align:left;padding:12px 14px;min-height:72px}
+.roles button[aria-pressed=true]{background:var(--paperInk);color:#fff}
+.roles small{display:block;font-size:13px;opacity:.75}
+.field{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
+.field input,.field select{border:1px solid #c5d3d8;border-radius:10px;padding:10px 12px;min-height:44px;background:#fff;color:var(--paperInk)}
+.jgo{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.jgo .note{font-size:13px;color:#4c6470;max-width:44ch}
+.primary{background:var(--pink);color:#fff;font-weight:700;font-size:17px;padding:0 24px}
+@media (max-width:560px){.roles{grid-template-columns:1fr}.field{grid-template-columns:1fr}}
+</style>
+<div class="join" id="join">
+  <div class="jcard">
+    <h1>VHF-ASN en classe</h1>
+    <p>Chaque tablette devient un poste radio de bord. Tous les participants entrent le même code de salle ; le formateur prend la console de la station côtière.</p>
+    <div class="roles" role="group" aria-label="Rôle">
+      <button id="rShip" aria-pressed="true">Navire<small>Un poste VHF-ASN de bord, avec son MMSI</small></button>
+      <button id="rCoast" aria-pressed="false">Formateur<small>Console de la station côtière et des scénarios</small></button>
+    </div>
+    <div class="field"><label for="fRoom">Code de salle</label><input id="fRoom" maxlength="12" autocomplete="off" placeholder="ex. SRC-OSTENDE"></div>
+    <div class="field"><label for="fName" id="lName">Nom du navire</label><input id="fName" maxlength="24" autocomplete="off"></div>
+    <div class="field" id="rowFlag"><label for="fFlag">Pavillon</label><select id="fFlag"><option value="205">Belgique (MID 205)</option><option value="227">France (MID 227)</option><option value="244">Pays-Bas (MID 244)</option><option value="235">Royaume-Uni (MID 235)</option></select></div>
+    <div class="jgo"><span class="note">Le micro sert à l'alternat : autorisez-le quand la tablette le demande. MMSI et indicatifs sont fictifs, réservés à l'exercice.</span><button class="primary" id="btnJoin">Entrer dans la salle</button></div>
+  </div>
+</div>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:14px;height:100vh;height:100dvh;padding:14px}
+.app[hidden]{display:none}
+.radio{background:linear-gradient(#1b1f22,#121517);border:1px solid var(--edge);border-radius:22px;padding:16px;display:grid;grid-template-rows:auto auto auto minmax(130px,1fr);gap:14px;box-shadow:inset 0 1px 0 #ffffff14,0 18px 40px #0008;min-height:0;overflow:hidden}
+.rtop{display:flex;align-items:center;gap:10px;color:var(--quiet);font-weight:600;font-size:13px}
+.rtop b{color:var(--ink);font-size:15px}
+.rtop .sp{margin-left:auto}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.lcd{background:linear-gradient(#d6c27a,#bfa95c);color:var(--lcdInk);border-radius:12px;padding:12px 16px;font-family:'Share Tech Mono',ui-monospace,monospace;box-shadow:inset 0 3px 10px #0006;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:end;position:relative}
+.lcd .ch{font-size:clamp(64px,10vw,104px);line-height:.9;letter-spacing:2px;grid-row:span 3}
+.lcd .flags{display:flex;gap:8px;flex-wrap:wrap;font-size:15px}
+.lcd .flags span{border:1.5px solid var(--lcdInk);border-radius:4px;padding:0 5px;opacity:.18}
+.lcd .flags span.on{opacity:1}
+.lcd .l2{font-size:15px}
+.lcd .msg{grid-column:1/-1;font-size:17px;min-height:1.4em;border-top:1px dashed #1f1a0855;padding-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcd .msg.blink{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-content:start}
+.key{background:linear-gradient(#3a4146,#2a2f33);color:#e9eef0;font-weight:700;box-shadow:0 3px 0 #0b0d0e,inset 0 1px 0 #ffffff1c;min-height:56px;font-size:16px}
+.key small{display:block;font-weight:500;font-size:11.5px;color:#aab6bc}
+.key:active{transform:translateY(2px);box-shadow:0 1px 0 #0b0d0e}
+.key.on{background:linear-gradient(#5d4a12,#45360b);color:#ffd36a}
+.knobs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.knob label{display:block;font-size:12px;font-weight:600;color:var(--quiet)}
+.knob input{width:100%;accent-color:var(--amber);height:34px}
+.bottom{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:stretch;min-height:130px}
+.distress{position:relative;border-radius:14px;background:#2b0c0a;border:2px solid #5b1712;display:grid;place-items:center;min-height:120px;overflow:hidden}
+.distress .cover{position:absolute;inset:6px;border-radius:10px;background:repeating-linear-gradient(45deg,#c22a1e 0 14px,#a3241a 14px 28px);color:#fff;font-weight:700;display:grid;place-items:center;text-align:center;transition:transform .35s;transform-origin:top;font-size:14px;line-height:1.2;z-index:2}
+.distress.open .cover{transform:perspective(400px) rotateX(-78deg)}
+.distress .btn{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff5b4d,#b3170e);color:#fff;font-weight:700;font-size:13px;box-shadow:0 5px 0 #4e0905;position:relative;padding:0}
+.distress .ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#ffd36a calc(var(--p,0)*1%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 52px,#000 53px);mask:radial-gradient(circle,transparent 52px,#000 53px)}
+.ptt{border-radius:16px;background:linear-gradient(#2f363b,#22272b);border:2px solid #444c52;color:#e9eef0;font-weight:700;font-size:20px;letter-spacing:.04em;min-height:120px;touch-action:none;display:grid;place-items:center;text-align:center}
+.ptt small{display:block;font-weight:500;font-size:13px;color:var(--quiet);letter-spacing:0}
+.ptt.tx{background:linear-gradient(#7d1610,#5a0f0b);border-color:#ff6a5d;color:#fff}
+.ptt.rx{border-color:var(--ok)}
+.side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:14px;min-height:0}
+.panel{background:#151a1d;border:1px solid var(--edge);border-radius:18px;padding:14px;min-height:0;display:flex;flex-direction:column}
+.panel h2{font:600 13px Barlow;color:var(--quiet);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.log{overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.ev{border-radius:10px;padding:8px 10px;background:#1e2428;font-size:14.5px}
+.ev time{color:var(--quiet);font-size:12.5px;margin-right:6px;font-variant-numeric:tabular-nums}
+.ev.c-distress{background:#4a1310;border-left:4px solid var(--red)}
+.ev.c-urgency{background:#4a3410;border-left:4px solid var(--amber)}
+.ev.c-safety{background:#173a46;border-left:4px solid #49b7d8}
+.ev.c-voice{background:#1a2226;color:#c5d0d5}
+.ev .acts{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ev .acts button{min-height:38px;background:#2e363b;font-size:14px;font-weight:600}
+.ev .acts button.go{background:var(--ok);color:#fff}
+.mission{background:var(--paper);color:var(--paperInk);border-radius:14px;padding:12px 14px}
+.mission b{display:block;font-size:12px;color:#0a6f70;margin-bottom:2px}
+.mission h3{margin:0 0 4px;font-size:19px}
+.mission ol{margin:6px 0 0;padding-left:20px;font-size:14px}
+.mission ol li{margin:2px 0}
+.muted{color:var(--quiet);font-size:14px}
+@media (max-width:900px),(orientation:portrait){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;height:auto;min-height:100dvh}
+  .side{grid-template-rows:auto auto;align-content:start}
+  .panel{max-height:46vh}
+}
+@media (max-width:520px){.keys{grid-template-columns:repeat(2,1fr)}.bottom{grid-template-columns:1fr}.distress{min-height:130px}}
+</style>
+<div class="app" id="shipApp" hidden>
+  <section class="radio" aria-label="Poste VHF-ASN">
+    <div class="rtop"><span class="dot" id="netDot"></span><b id="shipTitle">—</b><span id="shipIds"></span><span class="sp" id="roomLbl"></span></div>
+    <div class="lcd" aria-live="polite">
+      <div class="ch" id="lcdCh">16</div>
+      <div class="flags"><span id="fHi" class="on">25W</span><span id="fLo">1W</span><span id="fDw">DW</span><span id="fTx">TX</span><span id="fRx">RX</span><span id="fDsc">ASN</span></div>
+      <div class="l2" id="lcdPos">51°14,6'N 002°54,9'E</div>
+      <div class="l2" id="lcdTime">UTC --:--</div>
+      <div class="msg" id="lcdMsg">VEILLE CANAL 16</div>
+    </div>
+    <div style="display:grid;gap:12px;align-content:start">
+      <div class="keys">
+        <button class="key" id="kDown">CH ▼<small>canal</small></button>
+        <button class="key" id="kUp">CH ▲<small>canal</small></button>
+        <button class="key" id="k16">16/9<small>appel / détresse</small></button>
+        <button class="key" id="kHiLo">H/L<small>puissance</small></button>
+        <button class="key" id="kDw">DW<small>double veille</small></button>
+        <button class="key" id="kCall">CALL<small>menu ASN</small></button>
+        <button class="key" id="kHelp">AIDE<small>procédure</small></button>
+        <button class="key" id="kMute">VOL<small>son</small></button>
+      </div>
+      <div class="knobs">
+        <div class="knob"><label for="sq">Squelch</label><input type="range" id="sq" min="0" max="10" value="5"></div>
+        <div class="knob"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="10" value="7"></div>
+      </div>
+    </div>
+    <div class="bottom">
+      <div class="distress" id="distress"><div class="cover" id="cover">DISTRESS<br>soulever<br>le capot</div><button class="btn" id="dBtn"><span class="ring" id="dRing"></span>DISTRESS<br>tenir 3 s</button></div>
+      <button class="ptt" id="ptt">ALTERNAT<small>maintenir appuyé pour parler</small></button>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="mission" id="mission"><b>Mission</b><h3 id="mTitle">Veille radio</h3><div id="mText" class="muted" style="color:#4c6470">Restez à l'écoute du canal 16. Le formateur vous enverra un scénario.</div><ol id="mSteps"></ol></div>
+    <div class="panel"><h2>Journal ASN et trafic <span id="logCount"></span></h2><div class="log" id="log"></div></div>
+  </aside>
+</div>
+
+<style>
+.console{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;height:100vh;height:100dvh;padding:14px}
+.console[hidden]{display:none}
+.cstack{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:14px;min-height:0}
+.roster{width:100%;border-collapse:collapse;font-size:14.5px}
+.roster th{color:var(--quiet);font-weight:600;font-size:12px;text-align:left;padding:4px 6px}
+.roster td{padding:8px 6px;border-top:1px solid #262d31}
+.roster tr.sel td{background:#203038}
+.roster tr{cursor:pointer}
+.roster .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx{color:#ff8d82;font-weight:700}
+.cradio{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.cradio .chbig{font:400 54px/1 'Share Tech Mono',monospace;color:var(--amber);min-width:2.4ch;text-align:center}
+.cbtns{display:flex;flex-wrap:wrap;gap:8px}
+.cbtns button{background:#2a3136;font-weight:600;font-size:14.5px}
+.cbtns button.on{background:#5d4a12;color:#ffd36a}
+.cptt{min-height:84px;width:150px;font-size:16px}
+.scen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scen button{background:#2a3136;text-align:left;font-weight:600;font-size:14.5px;padding:8px 12px}
+.scen button small{display:block;font-weight:400;color:var(--quiet);font-size:12.5px}
+.target{font-size:14px;color:var(--quiet);margin-bottom:8px}
+.target b{color:var(--ink)}
+@media (max-width:900px),(orientation:portrait){body{overflow:auto}.console{grid-template-columns:1fr;height:auto}.cstack{grid-template-rows:auto}}
+</style>
+<div class="console" id="coastApp" hidden>
+  <div class="cstack">
+    <div class="panel">
+      <h2><span><span class="dot" id="netDot2"></span> <b id="coastTitle" style="color:var(--ink);font-size:15px">Station côtière</b> <span id="coastIds"></span></span><span id="roomLbl2"></span></h2>
+      <div class="cradio">
+        <div class="chbig" id="cCh">16</div>
+        <div class="cbtns">
+          <button id="cDown">CH ▼</button><button id="cUp">CH ▲</button><button id="c16">16</button>
+          <button id="cScan" aria-pressed="false">Écoute tous canaux</button>
+        </div>
+        <button class="ptt cptt" id="cPtt">ALTERNAT<small>maintenir</small></button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Navires dans la salle <span id="rosterCount" class="muted"></span></h2>
+      <table class="roster"><thead><tr><th>Navire</th><th>MMSI</th><th class="num">Canal</th><th>État</th></tr></thead><tbody id="roster"><tr><td colspan="4" class="muted">En attente des navires…</td></tr></tbody></table>
+    </div>
+    <div class="panel">
+      <h2>Scénarios et appels ASN</h2>
+      <div class="target" id="target">Touchez un navire dans la liste pour lui envoyer un scénario.</div>
+      <div class="scen" id="scen"></div>
+      <div class="cbtns" style="margin-top:10px">
+        <button id="aSafety">ASN tous navires · Sécurité</button>
+        <button id="aUrgency">ASN tous navires · Urgence</button>
+        <button id="aIndiv">ASN individuel au navire choisi</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel"><h2>Journal de la salle <span id="logCount2" class="muted"></span></h2><div class="log" id="log2"></div></div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:8}
+.ov[hidden]{display:none}
+.dlg{background:var(--paper);color:var(--paperInk);border-radius:18px;max-width:620px;width:100%;padding:22px;max-height:calc(100dvh - 32px);overflow-y:auto}
+.dlg h2{margin:0 0 4px;font:700 26px/1.1 Barlow}
+.dlg p{margin:0 0 12px;color:#4c6470}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 14px}
+.opts button{background:#e3edf0;color:var(--paperInk);font-weight:600;text-align:left;padding:8px 12px}
+.opts button[aria-pressed=true]{background:var(--paperInk);color:#fff}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+.ghost{background:#e3edf0;color:var(--paperInk);font-weight:600}
+.alert{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;max-width:min(640px,94vw);width:100%;border-radius:16px;padding:14px 16px;color:#fff;box-shadow:0 14px 40px #000a;display:none}
+.alert.on{display:block}
+.alert.a-distress{background:#a3170e}.alert.a-urgency{background:#8a5c07}.alert.a-safety{background:#145d73}.alert.a-routine{background:#1f3f4a}
+.alert h3{margin:0 0 4px;font-size:20px}
+.alert .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.alert .acts button{background:#ffffff26;font-weight:700}
+.alert .acts button.go{background:#fff;color:#10232c}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f2a30f0;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:9;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+</style>
+<div class="ov" id="dlg" hidden><div class="dlg" id="dlgBody"></div></div>
+<div class="alert" id="alert" role="alertdialog" aria-live="assertive"></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+// ================= Configuration =================
+const SUPABASE_URL = 'https://vpsbykisjmbnemqzttuq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_KSStuUXxAuKntqSLkxaQOQ_5JAVf-qD';
+const params = new URLSearchParams(location.search);
+const LOCAL = params.has('local'); // test : onglets du même navigateur
+const $ = id => document.getElementById(id);
+const CHANNELS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,60,61,62,63,64,65,66,67,68,69,71,72,73,74,77,78,79,80,81,82,83,84,85,86,87,88];
+const WORK_CH = [6, 8, 72, 77, 69, 73];
+const NATURES = ['Incendie, explosion', 'Voie d\u2019eau', 'Abordage', 'Échouement', 'Gîte, risque de chavirage', 'Naufrage', 'Désemparé, à la dérive', 'Abandon du navire', 'Piraterie, attaque armée', 'Homme à la mer', 'Non désignée'];
+const pad = n => String(n).padStart(2, '0');
+const utc = (t = Date.now()) => { const d = new Date(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const rid = () => Math.random().toString(36).slice(2, 10);
+const posTxt = p => { const f = (v, h1, h2, w) => { const a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60; return String(d).padStart(w, '0') + '°' + m.toFixed(1).replace('.', ',').padStart(4, '0') + "'" + (v >= 0 ? h1 : h2); }; return f(p.lat, 'N', 'S', 2) + ' ' + f(p.lon, 'E', 'W', 3); };
+
+// ================= État local =================
+const me = { id: rid(), role: 'ship', name: '', mmsi: '', call: '', ch: 16, dw: false, hi: true, tx: false, pos: null };
+let room = '', peers = new Map(), started = false;
+try { const s = JSON.parse(localStorage.getItem('manasail.vhf') || '{}'); if (s.room) $('fRoom').value = s.room; if (s.name) $('fName').value = s.name; if (s.flag) $('fFlag').value = s.flag; if (s.role) setRole(s.role); } catch (e) {}
+
+function setRole(r) {
+  me.role = r;
+  $('rShip').setAttribute('aria-pressed', r === 'ship'); $('rCoast').setAttribute('aria-pressed', r === 'coast');
+  $('lName').textContent = r === 'ship' ? 'Nom du navire' : 'Nom de la station';
+  $('rowFlag').hidden = r !== 'ship';
+  if (!$('fName').value || $('fName').dataset.auto) { $('fName').value = r === 'ship' ? '' : 'Station côtière école'; $('fName').dataset.auto = r === 'coast' ? '1' : ''; }
+}
+$('rShip').onclick = () => setRole('ship'); $('rCoast').onclick = () => setRole('coast');
+
+// ================= Réseau =================
+// Supabase Realtime (diffusion) en salle réelle ; BroadcastChannel pour les tests locaux.
+const Net = {
+  ch: null, bc: null, handlers: {},
+  on(type, fn) { this.handlers[type] = fn; },
+  async open(code) {
+    if (LOCAL) {
+      this.bc = new BroadcastChannel('vhf-' + code);
+      this.bc.onmessage = e => this.recv(e.data);
+      setNet(true); return;
+    }
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { realtime: { params: { eventsPerSecond: 30 } } });
+    this.ch = sb.channel('manasail-vhf-' + code, { config: { broadcast: { self: false, ack: false } } });
+    this.ch.on('broadcast', { event: 'm' }, ({ payload }) => this.recv(payload));
+    this.ch.subscribe(st => setNet(st === 'SUBSCRIBED'));
+  },
+  send(type, data) {
+    const msg = { type, from: me.id, ...data };
+    if (this.bc) this.bc.postMessage(msg);
+    else if (this.ch) this.ch.send({ type: 'broadcast', event: 'm', payload: msg });
+  },
+  recv(m) { if (m.from === me.id) return; const h = this.handlers[m.type]; if (h) h(m); },
+};
+function setNet(ok) { for (const d of ['netDot', 'netDot2']) $(d).classList.toggle('on', ok); if (ok) hello(); }
+
+// Présence : chacun s'annonce toutes les 3 s, disparaît après 9 s de silence.
+function hello() { Net.send('hello', { st: { role: me.role, name: me.name, mmsi: me.mmsi, call: me.call, ch: me.ch, dw: me.dw, tx: me.tx, pos: me.pos } }); }
+Net.on('hello', m => { const known = peers.has(m.from); peers.set(m.from, { ...m.st, id: m.from, seen: Date.now() }); if (!known) { hello(); if (me.role === 'coast') logEv({ cls: 'voice', txt: esc(m.st.name) + ' a rejoint la salle (MMSI ' + esc(m.st.mmsi) + ')' }); } renderRoster(); });
+setInterval(() => { if (!started) return; hello(); const now = Date.now(); for (const [k, p] of peers) if (now - p.seen > 9000) peers.delete(k); renderRoster(); }, 3000);
+const peerName = id => (peers.get(id) || {}).name || 'Station inconnue';
+const byMmsi = mmsi => [...peers.values()].find(p => p.mmsi === mmsi);
+
+// ================= Audio =================
+const A = { ctx: null, out: null, mic: null, proc: null, buf: [], seq: 0, play: {}, muted: false, noise: null, noiseGain: null };
+function audioInit() {
+  if (A.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext; A.ctx = new AC();
+  // chaîne radio : passe-bande 300-3000 Hz, légère saturation
+  const hp = A.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+  const lp = A.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+  const ws = A.ctx.createWaveShaper(); const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } ws.curve = curve;
+  A.out = A.ctx.createGain(); A.out.gain.value = 0.7;
+  hp.connect(lp); lp.connect(ws); ws.connect(A.out); A.out.connect(A.ctx.destination); A.in = hp;
+  // souffle quand le squelch est ouvert
+  const nb = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  A.noise = A.ctx.createBufferSource(); A.noise.buffer = nb; A.noise.loop = true; A.noiseGain = A.ctx.createGain(); A.noiseGain.gain.value = 0;
+  A.noise.connect(A.noiseGain); A.noiseGain.connect(A.in); A.noise.start();
+  updateSquelch();
+}
+function updateSquelch() { if (!A.ctx) return; const sq = +$('sq').value; A.noiseGain.gain.setTargetAtTime(me.tx ? 0 : sq <= 1 ? 0.05 * (2 - sq) : 0, A.ctx.currentTime, 0.05); }
+$('sq').oninput = updateSquelch;
+$('vol').oninput = () => { if (A.out) A.out.gain.value = A.muted ? 0 : +$('vol').value / 10; };
+async function micInit() {
+  if (A.mic) return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const src = A.ctx.createMediaStreamSource(stream);
+    A.proc = A.ctx.createScriptProcessor(2048, 1, 1);
+    const ratio = A.ctx.sampleRate / 8000;
+    A.proc.onaudioprocess = e => {
+      if (!me.tx) return;
+      const inp = e.inputBuffer.getChannelData(0);
+      for (let i = 0; i < inp.length / ratio; i++) { const v = inp[Math.floor(i * ratio)]; A.buf.push(mulaw(v)); }
+      if (A.buf.length >= 1600) flushAudio(false); // ~200 ms
+    };
+    const sink = A.ctx.createGain(); sink.gain.value = 0;
+    src.connect(A.proc); A.proc.connect(sink); sink.connect(A.ctx.destination);
+    A.mic = stream; return true;
+  } catch (e) { toast('Micro refusé : l\u2019alternat fonctionnera en écoute seulement'); return false; }
+}
+function mulaw(x) { const s = x < 0 ? 0x80 : 0; x = Math.min(1, Math.abs(x)); const y = Math.log(1 + 255 * x) / Math.log(256); return s | Math.round(y * 127); }
+function unmulaw(b) { const s = b & 0x80 ? -1 : 1, y = (b & 0x7f) / 127; return s * (Math.pow(256, y) - 1) / 255; }
+function flushAudio(end) {
+  const bytes = A.buf.splice(0); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  Net.send('audio', { ch: me.ch, seq: A.seq++, pcm: btoa(bin), end, hi: me.hi });
+}
+function playChunk(m) {
+  if (!A.ctx || A.muted) return;
+  const bin = atob(m.pcm), n = bin.length; if (!n && !m.end) return;
+  const rate = A.ctx.sampleRate, up = rate / 8000, len = Math.floor(n * up);
+  const p = A.play[m.from] || (A.play[m.from] = { t: 0 });
+  const now = A.ctx.currentTime; if (p.t < now + 0.05) p.t = now + 0.12; // petit tampon contre les à-coups
+  if (len > 0) {
+    const ab = A.ctx.createBuffer(1, len, rate), d = ab.getChannelData(0);
+    const gain = m.hi === false ? 0.45 : 1; // 1 W : plus faible
+    for (let i = 0; i < len; i++) { const x = i / up, i0 = Math.floor(x), f = x - i0; const a = unmulaw(bin.charCodeAt(i0)), b = i0 + 1 < n ? unmulaw(bin.charCodeAt(i0 + 1)) : a; d[i] = (a + (b - a) * f) * gain; }
+    const s = A.ctx.createBufferSource(); s.buffer = ab; s.connect(A.in); s.start(p.t); p.t += ab.duration;
+  }
+  if (m.end) squelchTail(p.t);
+}
+function squelchTail(at) { // le « pschht » de fin d'émission
+  const len = Math.floor(A.ctx.sampleRate * 0.14), ab = A.ctx.createBuffer(1, len, A.ctx.sampleRate), d = ab.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.35 * (1 - i / len);
+  const s = A.ctx.createBufferSource(); s.buffer = ab; s.connect(A.in); s.start(Math.max(at, A.ctx.currentTime));
+}
+let alarmNodes = [];
+function alarm(kind) { // tonalités d'alarme ASN
+  if (!A.ctx) return; stopAlarm();
+  const c = A.ctx, g = c.createGain(); g.gain.value = 0.12; g.connect(c.destination);
+  const o = c.createOscillator(); o.type = 'square'; o.connect(g);
+  const t0 = c.currentTime, dur = kind === 'distress' ? 6 : kind === 'urgency' ? 3 : 1.6;
+  for (let t = 0; t < dur; t += kind === 'distress' ? 0.5 : 0.3) {
+    if (kind === 'distress') { o.frequency.setValueAtTime(2200, t0 + t); o.frequency.setValueAtTime(1300, t0 + t + 0.25); }
+    else { o.frequency.setValueAtTime(kind === 'urgency' ? 1800 : 1500, t0 + t); g.gain.setValueAtTime(0.12, t0 + t); g.gain.setValueAtTime(0, t0 + t + 0.15); }
+  }
+  o.start(t0); o.stop(t0 + dur); alarmNodes = [o];
+}
+function stopAlarm() { for (const o of alarmNodes) try { o.stop(); } catch (e) {} alarmNodes = []; }
+function beep() { if (!A.ctx) return; const o = A.ctx.createOscillator(), g = A.ctx.createGain(); o.frequency.value = 1000; g.gain.value = 0.06; o.connect(g); g.connect(A.ctx.destination); o.start(); o.stop(A.ctx.currentTime + 0.05); }
+
+// ================= Réception =================
+const rxActive = new Map(); // émetteurs en cours sur mon canal
+function hears(ch) { if (me.role === 'coast' && scanAll) return true; return ch === me.ch || (me.dw && ch === 16) || (me.dw && me.ch === 16 && ch === 9); }
+Net.on('tx', m => {
+  const p = peers.get(m.from); if (p) { p.tx = m.on; p.ch = m.ch; }
+  if (m.on) { rxActive.set(m.from, m.ch); if (hears(m.ch)) logEv({ cls: 'voice', txt: esc(peerName(m.from)) + ' émet sur le canal ' + m.ch }); }
+  else rxActive.delete(m.from);
+  renderRx(); renderRoster();
+});
+Net.on('audio', m => { if (!me.tx && hears(m.ch)) playChunk(m); });
+function renderRx() {
+  const on = [...rxActive.values()].some(hears) && !me.tx;
+  if ($('fRx')) $('fRx').classList.toggle('on', on);
+  $('ptt').classList.toggle('rx', on); $('cPtt').classList.toggle('rx', on);
+}
+
+// ================= Émission (alternat) =================
+async function pttDown(e) {
+  e.preventDefault(); audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
+  if (!(await micInit())) return;
+  me.tx = true; A.buf = []; Net.send('tx', { ch: me.ch, on: true }); updateTx();
+}
+function pttUp() { if (!me.tx) return; me.tx = false; flushAudio(true); Net.send('tx', { ch: me.ch, on: false }); updateTx(); }
+function updateTx() {
+  $('ptt').classList.toggle('tx', me.tx); $('cPtt').classList.toggle('tx', me.tx);
+  $('fTx').classList.toggle('on', me.tx); updateSquelch(); renderRx();
+  if (me.tx) setMsg('ÉMISSION CANAL ' + me.ch + (me.hi ? ' 25W' : ' 1W'));
+  else restoreMsg();
+}
+for (const id of ['ptt', 'cPtt']) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); pttDown(e); });
+  b.addEventListener('pointerup', pttUp); b.addEventListener('pointercancel', pttUp); b.addEventListener('lostpointercapture', pttUp);
+}
+
+// ================= Canal et touches =================
+function setCh(c) {
+  if (me.tx) return;
+  me.ch = c; $('lcdCh').textContent = pad(c); $('cCh').textContent = pad(c);
+  hello(); beep(); renderRx(); restoreMsg();
+}
+const stepCh = d => { const i = CHANNELS.indexOf(me.ch); setCh(CHANNELS[(i + d + CHANNELS.length) % CHANNELS.length]); };
+$('kUp').onclick = () => stepCh(1); $('kDown').onclick = () => stepCh(-1);
+$('cUp').onclick = () => stepCh(1); $('cDown').onclick = () => stepCh(-1); $('c16').onclick = () => setCh(16);
+$('k16').onclick = () => setCh(me.ch === 16 ? 9 : 16);
+$('kHiLo').onclick = () => { me.hi = !me.hi; $('fHi').classList.toggle('on', me.hi); $('fLo').classList.toggle('on', !me.hi); $('kHiLo').classList.toggle('on', !me.hi); beep(); };
+$('kDw').onclick = () => { me.dw = !me.dw; $('fDw').classList.toggle('on', me.dw); $('kDw').classList.toggle('on', me.dw); hello(); beep(); };
+$('kMute').onclick = () => { A.muted = !A.muted; $('kMute').classList.toggle('on', A.muted); if (A.out) A.out.gain.value = A.muted ? 0 : +$('vol').value / 10; toast(A.muted ? 'Son coupé' : 'Son rétabli'); };
+let scanAll = false;
+$('cScan').onclick = () => { scanAll = !scanAll; $('cScan').classList.toggle('on', scanAll); $('cScan').setAttribute('aria-pressed', scanAll); renderRx(); };
+let baseMsg = 'VEILLE CANAL 16';
+function setMsg(s, blink) { $('lcdMsg').textContent = s; $('lcdMsg').classList.toggle('blink', !!blink); }
+function restoreMsg() { if (distressPending) { setMsg('DÉTRESSE ENVOYÉE · ATTENTE ACCUSÉ', true); return; } setMsg(me.ch === 16 ? 'VEILLE CANAL 16' : 'CANAL ' + me.ch + (me.dw ? ' · DW 16' : '')); }
+setInterval(() => { $('lcdTime').textContent = 'UTC ' + utc(); }, 1000);
+
+// ================= ASN =================
+function dscSend(d) {
+  const msg = { id: rid(), ts: Date.now(), fromName: me.name, fromMmsi: me.mmsi, pos: me.pos, ...d };
+  Net.send('dsc', msg); logDsc(msg, true); return msg;
+}
+const CAT = { distress: 'DÉTRESSE', urgency: 'URGENCE', safety: 'SÉCURITÉ', routine: 'ROUTINE' };
+function dscText(m) {
+  switch (m.kind) {
+    case 'distress': return 'ALERTE DE DÉTRESSE de ' + esc(m.fromName) + ' (' + m.fromMmsi + ') · ' + esc(m.nature) + (m.pos ? ' · ' + posTxt(m.pos) : '');
+    case 'distress_ack': return 'ACCUSÉ DE RÉCEPTION DE DÉTRESSE par ' + esc(m.fromName) + ' pour ' + esc(m.aboutName) + ' (' + m.aboutMmsi + ')';
+    case 'distress_relay': return 'RELAIS DE DÉTRESSE par ' + esc(m.fromName) + ' pour ' + esc(m.aboutName) + ' · ' + esc(m.nature);
+    case 'allships': return 'APPEL TOUS NAVIRES · ' + CAT[m.cat] + ' de ' + esc(m.fromName) + ' · suite en phonie canal 16';
+    case 'individual': return 'APPEL INDIVIDUEL · ' + CAT[m.cat] + ' de ' + esc(m.fromName) + ' (' + m.fromMmsi + ') vers ' + esc(m.toName) + ' · canal de travail ' + m.work;
+    case 'indiv_ack': return 'ACCUSÉ ASN de ' + esc(m.fromName) + ' : ' + (m.ok ? 'accepte, canal ' + m.work : 'ne peut pas répondre');
+  }
+  return '';
+}
+const dscCls = m => m.kind.startsWith('distress') ? 'distress' : m.cat === 'urgency' ? 'urgency' : m.cat === 'safety' ? 'safety' : '';
+function logDsc(m, mine) { logEv({ cls: dscCls(m), txt: (mine ? '<b>Envoyé</b> · ' : '<b>Reçu</b> · ') + dscText(m), dsc: m, mine }); }
+
+Net.on('dsc', m => {
+  if (m.to && m.to !== me.mmsi && m.kind !== 'indiv_ack') { if (me.role === 'coast') logDsc(m, false); return; } // la console voit tout le trafic ASN de la salle
+  if (m.kind === 'indiv_ack' && m.to !== me.mmsi) { if (me.role === 'coast') logDsc(m, false); return; }
+  logDsc(m, false);
+  if (m.kind === 'distress') {
+    alarm('distress');
+    if (me.role === 'ship') { setCh(16); showAlert('distress', 'Alerte de détresse reçue', dscText(m), [['Silence alarme', stopAlarm, true]], 'Navire : ne pas accuser réception en ASN. Veillez le canal 16, la station côtière répond. Si personne ne répond, accusez réception en phonie et relayez.'); }
+    else showAlert('distress', 'Alerte de détresse', dscText(m), [['Accuser réception (ASN)', () => coastAck(m), true], ['Silence alarme', stopAlarm]], 'Station côtière : accusez réception en ASN, puis en phonie sur le 16.');
+  } else if (m.kind === 'distress_ack') {
+    alarm('urgency');
+    if (distressPending && m.aboutMmsi === me.mmsi) { distressPending = false; clearInterval(repeatTimer); toast('Accusé de réception reçu : passez votre MAYDAY sur le canal 16'); }
+    setCh(16); showAlert('distress', 'Accusé de réception de détresse', dscText(m), [['OK', stopAlarm, true]]);
+  } else if (m.kind === 'distress_relay') {
+    alarm('distress'); setCh(16); showAlert('distress', 'Relais de détresse', dscText(m), [['Silence alarme', stopAlarm, true]], 'Veillez le canal 16 et portez assistance si vous le pouvez.');
+  } else if (m.kind === 'allships') {
+    alarm(m.cat); setCh(16); showAlert(m.cat, 'Appel tous navires · ' + CAT[m.cat], dscText(m), [['OK', stopAlarm, true]], 'Écoutez le message qui suit en phonie sur le canal 16.');
+  } else if (m.kind === 'individual') {
+    alarm(m.cat === 'routine' ? 'routine' : m.cat);
+    showAlert(m.cat, 'Appel individuel · ' + CAT[m.cat], dscText(m), [
+      ['Accepter, canal ' + m.work, () => { stopAlarm(); dscSend({ kind: 'indiv_ack', to: m.fromMmsi, toName: m.fromName, ok: true, work: m.work }); setCh(m.work); }, true],
+      ['Impossible', () => { stopAlarm(); dscSend({ kind: 'indiv_ack', to: m.fromMmsi, toName: m.fromName, ok: false, work: m.work }); }],
+    ]);
+  } else if (m.kind === 'indiv_ack') {
+    beep(); if (m.ok) { setCh(m.work); toast(m.fromName + ' accepte : passez sur le canal ' + m.work); } else toast(m.fromName + ' ne peut pas répondre');
+  }
+});
+
+// Détresse : soulever le capot, choisir la nature, tenir 3 s. Répétée toutes les 4 min sans accusé.
+let distressPending = false, repeatTimer = null, holdTimer = null, holdStart = 0, coverOpen = false, nature = NATURES[10];
+$('cover').onclick = () => { coverOpen = true; $('distress').classList.add('open'); chooseNature(); };
+function chooseNature() {
+  dialog('Nature de la détresse', 'Choisissez la nature, puis maintenez la touche DISTRESS 3 secondes. Sans choix, l\u2019alerte part « non désignée ».',
+    NATURES.map(n => [n, () => { nature = n; closeDlg(); setMsg('DÉTRESSE · ' + n.toUpperCase() + ' · TENIR 3 S', true); }]),
+    [['Refermer le capot', () => { closeDlg(); coverOpen = false; $('distress').classList.remove('open'); restoreMsg(); }]]);
+}
+const dBtn = $('dBtn');
+dBtn.addEventListener('pointerdown', e => {
+  if (!coverOpen) return; dBtn.setPointerCapture(e.pointerId); audioInit(); holdStart = performance.now();
+  holdTimer = setInterval(() => {
+    const p = Math.min(100, (performance.now() - holdStart) / 30); $('dRing').style.setProperty('--p', p);
+    if (p >= 100) { clearInterval(holdTimer); holdTimer = null; sendDistress(); }
+  }, 30);
+});
+const holdEnd = () => { if (holdTimer) { clearInterval(holdTimer); holdTimer = null; toast('Maintenez 3 secondes pour envoyer l\u2019alerte'); } $('dRing').style.setProperty('--p', 0); };
+dBtn.addEventListener('pointerup', holdEnd); dBtn.addEventListener('pointercancel', holdEnd);
+function sendDistress() {
+  const send = () => dscSend({ kind: 'distress', nature });
+  send(); distressPending = true; setCh(16); restoreMsg(); alarm('distress'); setTimeout(stopAlarm, 1500);
+  clearInterval(repeatTimer); repeatTimer = setInterval(() => { if (distressPending) { send(); toast('Alerte de détresse répétée automatiquement'); } }, 4 * 60 * 1000);
+  coverOpen = false; $('distress').classList.remove('open');
+  toast('Alerte de détresse envoyée. Attendez l\u2019accusé de réception, puis MAYDAY en phonie sur le 16.');
+  if (helpOn) showSteps('distress');
+}
+
+// Menu ASN du navire : appel individuel, tous navires
+$('kCall').onclick = () => {
+  const ships = [...peers.values()].filter(p => p.mmsi);
+  dialog('Menu ASN', 'Choisissez le type d\u2019appel.', [
+    ['Appel individuel', () => pickTarget(ships)],
+    ['Tous navires · Urgence', () => { closeDlg(); dscSend({ kind: 'allships', cat: 'urgency' }); setCh(16); if (helpOn) showSteps('urgency'); }],
+    ['Tous navires · Sécurité', () => { closeDlg(); dscSend({ kind: 'allships', cat: 'safety' }); setCh(16); if (helpOn) showSteps('safety'); }],
+  ], [['Annuler', closeDlg]]);
+};
+function pickTarget(ships) {
+  if (!ships.length) { toast('Aucune autre station dans la salle'); return; }
+  dialog('Appel individuel', 'Choisissez la station appelée.', ships.map(s => [s.name + ' · ' + s.mmsi, () => pickCat(s)]), [['Annuler', closeDlg]]);
+}
+function pickCat(s) {
+  dialog('Catégorie', 'Appel vers ' + s.name + '.', [['Routine', () => pickWork(s, 'routine')], ['Sécurité', () => pickWork(s, 'safety')], ['Urgence', () => pickWork(s, 'urgency')]], [['Annuler', closeDlg]]);
+}
+function pickWork(s, cat) {
+  dialog('Canal de travail proposé', 'Canaux navire-navire : 6, 8, 72, 77 ; vers la station côtière, celui qu\u2019elle indique.', WORK_CH.map(c => ['Canal ' + c, () => { closeDlg(); dscSend({ kind: 'individual', cat, to: s.mmsi, toName: s.name, work: c }); toast('Appel ASN envoyé à ' + s.name); }]), [['Annuler', closeDlg]]);
+}
+
+// ================= Console du formateur =================
+function coastAck(m) {
+  stopAlarm(); hideAlert();
+  dscSend({ kind: 'distress_ack', to: null, aboutMmsi: m.fromMmsi, aboutName: m.fromName, nature: m.nature });
+  toast('Accusé de réception envoyé. Passez en phonie sur le canal 16 : « MAYDAY … ici … reçu MAYDAY ».');
+}
+let selected = null;
+function renderRoster() {
+  if (me.role !== 'coast') return;
+  const ships = [...peers.values()].filter(p => p.role === 'ship').sort((a, b) => a.name.localeCompare(b.name));
+  $('rosterCount').textContent = ships.length ? ships.length + ' navire' + (ships.length > 1 ? 's' : '') : '';
+  const tb = $('roster');
+  if (!ships.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">En attente des navires… Donnez le code de salle aux élèves.</td></tr>'; return; }
+  tb.innerHTML = ships.map(s => '<tr data-id="' + esc(s.id) + '" class="' + (selected === s.id ? 'sel' : '') + '"><td>' + esc(s.name) + '<br><span class="muted">' + esc(s.call) + '</span></td><td class="num">' + esc(s.mmsi) + '</td><td class="num">' + pad(s.ch) + (s.dw ? ' +16' : '') + '</td><td>' + (s.tx ? '<span class="tx">émet</span>' : 'écoute') + '</td></tr>').join('');
+  for (const tr of tb.querySelectorAll('tr[data-id]')) tr.onclick = () => { selected = tr.dataset.id; renderRoster(); renderTarget(); };
+}
+function renderTarget() {
+  const s = peers.get(selected);
+  $('target').innerHTML = s ? 'Navire choisi : <b>' + esc(s.name) + '</b> · MMSI ' + esc(s.mmsi) : 'Touchez un navire dans la liste pour lui envoyer un scénario.';
+}
+const SCENARIOS = [
+  { id: 'flood', title: 'Voie d\u2019eau', sub: 'Détresse ASN puis MAYDAY', cat: 'distress', text: 'Voie d\u2019eau importante à l\u2019avant, les pompes ne suffisent pas. 4 personnes à bord, tous en brassière. Vous demandez une assistance immédiate.' },
+  { id: 'mob', title: 'Homme à la mer', sub: 'Détresse ASN, nature MOB', cat: 'distress', text: 'Un équipier est tombé à l\u2019eau il y a 2 minutes, vous l\u2019avez en vue. Bouée lancée, manœuvre en cours. 3 personnes encore à bord.' },
+  { id: 'fire', title: 'Incendie', sub: 'Détresse ASN puis MAYDAY', cat: 'distress', text: 'Feu dans le compartiment moteur, fumée épaisse. 2 personnes à bord, préparation du radeau.' },
+  { id: 'drift', title: 'Panne moteur', sub: 'Urgence : PAN-PAN', cat: 'urgency', text: 'Moteur en panne, vent de 20 nœuds qui vous pousse vers un banc à 2 milles. Pas de danger immédiat. 5 personnes à bord. Vous demandez un remorquage.' },
+  { id: 'medic', title: 'Blessé à bord', sub: 'Urgence : PAN-PAN médical', cat: 'urgency', text: 'Un équipier s\u2019est ouvert la main sur un winch, saignement important, conscient. Vous demandez une consultation médicale.' },
+  { id: 'container', title: 'Conteneur à la dérive', sub: 'Sécurité : SÉCURITÉ', cat: 'safety', text: 'Vous avez aperçu un conteneur flottant entre deux eaux à votre position. Prévenez les autres navires.' },
+];
+$('scen').innerHTML = SCENARIOS.map(s => '<button data-s="' + s.id + '">' + esc(s.title) + '<small>' + esc(s.sub) + '</small></button>').join('');
+for (const b of $('scen').querySelectorAll('button')) b.onclick = () => {
+  const s = peers.get(selected); if (!s) { toast('Choisissez d\u2019abord un navire dans la liste'); return; }
+  const sc = SCENARIOS.find(x => x.id === b.dataset.s);
+  Net.send('scenario', { to: s.id, sc });
+  logEv({ cls: dscCls({ kind: sc.cat === 'distress' ? 'distress' : 'x', cat: sc.cat }), txt: '<b>Scénario</b> « ' + esc(sc.title) + ' » envoyé à ' + esc(s.name) });
+  toast('Scénario envoyé à ' + s.name);
+};
+$('aSafety').onclick = () => { dscSend({ kind: 'allships', cat: 'safety' }); toast('ASN Sécurité envoyé : passez votre message sur le 16'); };
+$('aUrgency').onclick = () => { dscSend({ kind: 'allships', cat: 'urgency' }); toast('ASN Urgence envoyé : passez votre PAN-PAN sur le 16'); };
+$('aIndiv').onclick = () => { const s = peers.get(selected); if (!s) { toast('Choisissez d\u2019abord un navire'); return; } pickCat(s); };
+
+// ================= Scénario reçu (navire) =================
+Net.on('scenario', m => {
+  if (m.to !== me.id) return;
+  const sc = m.sc; beep();
+  $('mTitle').textContent = sc.title; $('mText').textContent = sc.text + ' Position : ' + posTxt(me.pos) + '.';
+  showSteps(sc.cat);
+  toast('Nouvelle mission : ' + sc.title);
+});
+let helpOn = true;
+$('kHelp').onclick = () => { helpOn = !helpOn; $('kHelp').classList.toggle('on', helpOn); $('mSteps').hidden = !helpOn; toast(helpOn ? 'Aide procédure affichée' : 'Aide procédure masquée'); };
+$('kHelp').classList.add('on');
+function showSteps(cat) {
+  const n = me.name.toUpperCase(), c = me.call, mm = me.mmsi, p = me.pos ? posTxt(me.pos) : 'position';
+  const steps = {
+    distress: ['Soulever le capot, choisir la nature, tenir DISTRESS 3 s.', 'Attendre l\u2019accusé de réception (canal 16).', '« MAYDAY MAYDAY MAYDAY, ici ' + n + ' ' + n + ' ' + n + ', MMSI ' + mm + ', indicatif ' + c + '. »', '« MAYDAY ' + n + ', MMSI ' + mm + ', ' + c + ', position ' + p + '. »', 'Nature de la détresse, assistance demandée, nombre de personnes, autres informations.', '« À vous. »'],
+    urgency: ['ASN tous navires catégorie Urgence (menu CALL), ou appel direct au 16.', '« PAN-PAN PAN-PAN PAN-PAN, à tous, à tous, à tous, ici ' + n + ' ' + n + ' ' + n + ', MMSI ' + mm + ', ' + c + '. »', 'Position ' + p + ', nature du problème, aide demandée, nombre de personnes.', '« À vous. »'],
+    safety: ['ASN tous navires catégorie Sécurité (menu CALL).', 'Sur le 16 : « SÉCURITÉ SÉCURITÉ SÉCURITÉ, à tous, ici ' + n + ' ×3, écoutez canal 72. »', 'Passer sur un canal de travail et donner le message : danger, position, recommandation.', '« Terminé. »'],
+  }[cat] || [];
+  $('mSteps').innerHTML = steps.map(s => '<li>' + esc(s) + '</li>').join(''); $('mSteps').hidden = !helpOn;
+}
+
+// ================= Journal, alertes, dialogues =================
+let evCount = 0;
+function logEv(e) {
+  const box = me.role === 'coast' ? $('log2') : $('log');
+  const div = document.createElement('div'); div.className = 'ev' + (e.cls ? ' c-' + e.cls : '');
+  div.innerHTML = '<time>' + utc() + '</time>' + e.txt;
+  if (me.role === 'coast' && e.dsc && e.dsc.kind === 'distress' && !e.mine) {
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const b1 = document.createElement('button'); b1.className = 'go'; b1.textContent = 'Accuser réception'; b1.onclick = () => coastAck(e.dsc);
+    const b2 = document.createElement('button'); b2.textContent = 'Relayer la détresse'; b2.onclick = () => { dscSend({ kind: 'distress_relay', aboutMmsi: e.dsc.fromMmsi, aboutName: e.dsc.fromName, nature: e.dsc.nature }); toast('Relais envoyé : MAYDAY RELAY en phonie sur le 16'); };
+    acts.append(b1, b2); div.append(acts);
+  }
+  box.prepend(div); evCount++;
+  const cnt = me.role === 'coast' ? $('logCount2') : $('logCount'); cnt.textContent = evCount + ' événement' + (evCount > 1 ? 's' : '');
+}
+function showAlert(cls, title, txt, actions, hint) {
+  const el = $('alert'); el.className = 'alert on a-' + cls;
+  el.innerHTML = '<h3>' + esc(title) + '</h3><div>' + txt + '</div>' + (hint ? '<div style="margin-top:6px;opacity:.85;font-size:14px">' + esc(hint) + '</div>' : '') + '<div class="acts"></div>';
+  const acts = el.querySelector('.acts');
+  for (const [label, fn, go] of actions) { const b = document.createElement('button'); b.textContent = label; if (go) b.className = 'go'; b.onclick = () => { fn(); hideAlert(); }; acts.append(b); }
+}
+function hideAlert() { $('alert').className = 'alert'; }
+function dialog(title, text, options, foot) {
+  const d = $('dlgBody'); d.innerHTML = '<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="opts"></div><div class="row"></div>';
+  const o = d.querySelector('.opts'), r = d.querySelector('.row');
+  for (const [l, fn] of options) { const b = document.createElement('button'); b.textContent = l; b.onclick = fn; o.append(b); }
+  for (const [l, fn] of foot || []) { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = l; b.onclick = fn; r.append(b); }
+  $('dlg').hidden = false;
+}
+function closeDlg() { $('dlg').hidden = true; }
+let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.className = 'toast on'; clearTimeout(tt); tt = setTimeout(() => t.className = 'toast', 3500); }
+
+// ================= Entrée dans la salle =================
+$('btnJoin').onclick = async () => {
+  const code = $('fRoom').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (code.length < 3) { toast('Code de salle : au moins 3 caractères'); return; }
+  me.name = $('fName').value.trim() || (me.role === 'ship' ? 'NAVIRE ' + Math.floor(Math.random() * 90 + 10) : 'Station côtière école');
+  const flag = $('fFlag').value;
+  if (me.role === 'ship') {
+    me.mmsi = flag + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', pre = { 205: 'OR', 227: 'FA', 244: 'PB', 235: 'MB' }[flag];
+    me.call = pre + L[Math.floor(Math.random() * 26)] + L[Math.floor(Math.random() * 26)] + Math.floor(Math.random() * 10);
+    me.pos = { lat: 51.2 + Math.random() * 0.25, lon: 2.55 + Math.random() * 0.45 }; // au large d'Ostende
+  } else { me.mmsi = '00' + flag + '9999'; me.call = 'ÉCOLE'; }
+  room = code; started = true;
+  try { localStorage.setItem('manasail.vhf', JSON.stringify({ room: code, name: $('fName').value.trim(), flag, role: me.role })); } catch (e) {}
+  audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
+  $('join').hidden = true;
+  if (me.role === 'ship') {
+    $('shipApp').hidden = false; $('shipTitle').textContent = me.name; $('shipIds').textContent = 'MMSI ' + me.mmsi + ' · ' + me.call; $('roomLbl').textContent = 'Salle ' + code;
+    $('lcdPos').textContent = posTxt(me.pos);
+  } else {
+    $('coastApp').hidden = false; $('coastTitle').textContent = me.name; $('coastIds').textContent = '· MMSI ' + me.mmsi + ' (fictif)'; $('roomLbl2').textContent = 'Salle ' + code;
+  }
+  await Net.open(code); setCh(16); micInit();
+};
+
+// Accès pour les tests automatiques
+window.__vhf = { me, peers, NATURES, sendDistress: n => { nature = n || nature; sendDistress(); } };
+}
+</script>
+</body>
+</html>
