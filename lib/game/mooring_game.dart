@@ -196,10 +196,14 @@ class MooringGame {
   // ---------- Pas de simulation ----------
   static const dt = 1 / 120;
 
+  double _acc = 0;
+
+  /// Avance la simulation de [seconds] (pas fixe de 1/120 s).
   void tick(double seconds) {
-    var n = (seconds / dt).round().clamp(0, 24);
-    while (n-- > 0 && !finished) {
+    _acc += seconds;
+    while (_acc >= dt && !finished) {
       _step(dt);
+      _acc -= dt;
     }
   }
 

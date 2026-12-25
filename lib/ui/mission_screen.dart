@@ -130,15 +130,18 @@ class _MissionScreenState extends State<MissionScreen> with SingleTickerProvider
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(children: [
-              Container(
+              Flexible(
+                child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(color: Palette.sea.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(10)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   const Text('ManaSail', style: TextStyle(color: Palette.ink, fontSize: 18, fontWeight: FontWeight.w700)),
-                  Text('Amarrage à la pendille · ${cfg.scenarioName}${cfg.loaded ? ' · chargé' : ''}', style: const TextStyle(color: Palette.quiet, fontSize: 12)),
+                  Text('Amarrage à la pendille · ${cfg.scenarioName}${cfg.loaded ? ' · chargé' : ''}',
+                      style: const TextStyle(color: Palette.quiet, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               ),
-              const Spacer(),
+              ),
+              const SizedBox(width: 8),
               _Seg(left: 'Carte', right: 'Bateau', rightOn: !mapView, onChanged: (r) => setState(() => mapView = !r)),
               const SizedBox(width: 8),
               _TopButton(paused ? 'Reprendre' : 'Pause', () => setState(() => paused = !paused)),
