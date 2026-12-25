@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ManaSail · Prise de ris</title>
+<meta name="claude:search" content="Simulateur de prise de ris en mer sur un voilier monocoque de 38 pieds : le vent forcit, il faut réduire la grand-voile en manœuvrant un à un la drisse, les bosses d'amure et d'empointure, la balancine, le hale-bas et les écoutes depuis le cockpit. Physique de voile avec gîte, vent apparent et ardeur, score et débriefing. Entraînement à la croisière et aux brevets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un poste de barre au près dans la brise, concentré, sans décor.
+   IDEA: le roof d'un croiseur : rangées de bloqueurs, winchs, et la grand-voile qu'on voit au-dessus.
+   PICTURE: la vue cockpit avec chaque bout et le profil de la GV qui réagit en direct.
+   COLOUR and TYPE: bleu nuit de pont, cordages colorés comme à bord, magenta ManaSail ; Barlow, chiffres condensés.
+   LAYOUT: vue au choix à gauche (cockpit, bateau, carte), instruments et barre à droite ; empilé en portrait. */
+:root{--deck:#0f1c24;--deck2:#172833;--edge:#2a3d49;--ink:#eaf2f5;--quiet:#8fa9b5;--pink:#c2187a;--teal:#0a8f8f;--ok:#2f9e5b;--warn:#e0a019;--bad:#d1392b;--sea:#cfe5ee;--sea2:#bcd9e6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--deck);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px;color:inherit}
+button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100vh;height:100dvh}
+.stage{position:relative;overflow:hidden;background:var(--deck2)}
+.top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:4;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font:700 18px/1 'Barlow Condensed';background:#0f1c24d9;padding:8px 10px;border-radius:10px;margin-right:auto}
+.brand small{display:block;font:500 12px Barlow;color:var(--quiet);margin-top:3px}
+.seg{display:flex;background:#0f1c24e6;border-radius:12px;padding:3px}
+.seg button{background:none;color:#cfe0e6;min-height:40px;padding:0 12px;font-weight:600}
+.seg button[aria-pressed=true]{background:#e9f3f5;color:#10232c}
+.icon{background:#0f1c24e6;font-weight:600}
+.icon[aria-pressed=true]{background:#5d4a12;color:#ffd36a}
+.view{position:absolute;inset:0}
+.view[hidden]{display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#132028f0;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;max-width:min(560px,92%);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
+.toast.on{opacity:1}.toast.bad{background:#a52a1ff0}.toast.good{background:#1f7a46f0}
+.mission{position:absolute;left:10px;bottom:10px;max-width:min(470px,60%);background:#0f1c24e6;border-radius:12px;padding:10px 14px;font-size:15px;z-index:4}
+.mission b{display:block;font:600 12px Barlow;color:#8fb3bf}
+</style>
+<div class="app">
+<main class="stage">
+  <div class="top">
+    <div class="brand">ManaSail<small>Prise de ris · Monocoque 38 pi</small></div>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="vCock" aria-pressed="true">Cockpit</button><button id="vBoat" aria-pressed="false">Bateau</button><button id="vMap" aria-pressed="false">Carte</button>
+    </div>
+    <button class="icon" id="btnVhf" aria-pressed="false">VHF</button>
+    <button class="icon" id="btnPause">Pause</button>
+  </div>
+
+<style>
+.cock{padding:66px 12px 96px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;height:100%;overflow-y:auto}
+.profile{background:linear-gradient(#9fc8dc,#cfe5ee);border-radius:14px;height:170px;position:relative;overflow:hidden}
+.profile canvas{position:absolute;inset:0;width:100%;height:100%}
+.roof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.col{display:grid;gap:8px;align-content:start}
+.col h3{margin:0;font:600 12.5px Barlow;color:var(--quiet);display:flex;justify-content:space-between}
+.line{background:#0b151b;border:1px solid var(--edge);border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.line .nm{font-weight:700;display:flex;align-items:center;gap:8px;font-size:15px}
+.line .rope{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px #0006}
+.line .st{font-size:12.5px;color:var(--quiet);grid-column:1/-1;margin-top:-4px;min-height:1.2em}
+.line .st.warn{color:#ffcf7a}
+.bar{grid-column:1/-1;height:8px;background:#1d2c35;border-radius:5px;position:relative;overflow:visible}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#3f7f95,#6fc3d6)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd36a}
+.btns{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px}
+.btns button{min-height:44px;font-weight:700;font-size:14px;padding:0 8px;touch-action:none}
+.clutch{background:#3a2a10;color:#ffd36a;width:84px}
+.clutch.open{background:#24384a;color:#cfe0e6}
+.clutch.na{visibility:hidden}
+.ease{background:#2a3740}.trim{background:#1f4f5e}
+.ease.on{background:#7a3d10}.trim.on{background:#127a7a}
+.line.blocked{border-color:#a5641a}
+.line.running{border-color:var(--bad);animation:shake .3s infinite}
+@keyframes shake{50%{transform:translateX(2px)}}
+@media (max-width:760px){.roof{grid-template-columns:1fr}}
+</style>
+  <div class="view" id="viewCock">
+    <div class="cock">
+      <div class="profile"><canvas id="pf"></canvas></div>
+      <div class="roof">
+        <div class="col" id="colBd"><h3><span>Roof bâbord</span><span>winch bâbord</span></h3></div>
+        <div class="col" id="colTd"><h3><span>Roof tribord et cockpit</span><span>winchs</span></h3></div>
+      </div>
+    </div>
+  </div>
+  <div class="view" id="viewCanvas" hidden><canvas id="cv"></canvas></div>
+
+<style>
+.vhf{position:absolute;right:10px;top:62px;width:min(360px,calc(100% - 20px));background:linear-gradient(#1b1f22,#121517);border:1px solid #33393e;border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 14px 34px #0009;z-index:5}
+.vhf[hidden]{display:none}
+.vlcd{background:linear-gradient(#d6c27a,#bfa95c);color:#1f1a08;border-radius:10px;padding:6px 10px;font-family:'Share Tech Mono',monospace;display:flex;gap:12px;align-items:center}
+.vlcd b{font-size:44px;font-weight:400;line-height:.9}
+.vlog{max-height:200px;overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:5px}
+.vlog div{background:#1e2428;border-radius:8px;padding:6px 8px;border-left:3px solid #49b7d8}
+</style>
+  <div class="vhf" id="vhf" hidden>
+    <div class="vlcd"><b id="vCh">16</b><span id="vMsg">VEILLE CANAL 16 · DW</span></div>
+    <div class="vlog" id="vLog"><div style="border-left-color:#555">Aucun message reçu</div></div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="mission"><b>Mission</b><span id="task">Vous remontez au près, tribord amures. Restez attentif à la météo.</span></div>
+</main>
+
+<style>
+.panel{background:#0b151b;display:flex;flex-direction:column;gap:10px;padding:12px;overflow-y:auto}
+.inst{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dial{background:#06101a;border:1px solid var(--edge);border-radius:12px;padding:7px 10px}
+.dial span{display:block;font:600 11.5px Barlow;color:var(--quiet)}
+.dial strong{font:600 28px/1.1 'Barlow Condensed';font-variant-numeric:tabular-nums;white-space:nowrap}
+.dial em{font:500 13px Barlow;font-style:normal;color:var(--quiet);margin-left:3px}
+.dial.warn strong{color:#ffcf7a}.dial.bad strong{color:#ff8d82}
+.heel{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.heel canvas{width:120px;height:66px}
+.block{background:#13222b;border-radius:14px;padding:10px}
+.block h3{margin:0 0 8px;font:600 13px Barlow;color:var(--quiet);display:flex;justify-content:space-between}
+.helm{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
+#wheel{width:110px;height:110px;touch-action:none}
+.pilot{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pilot button{background:#24384a;font-weight:600;font-size:14px}
+.pilot .wide{grid-column:1/-1}
+.pilot button.on{background:var(--teal);color:#fff}
+.score{display:flex;justify-content:space-between;font:600 13px Barlow;color:var(--quiet)}
+.score b{color:var(--ink);font:600 20px 'Barlow Condensed'}
+@media (max-width:900px),(orientation:portrait){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+  .panel{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  .panel .inst{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:560px){.panel{grid-template-columns:1fr}}
+</style>
+<aside class="panel" aria-label="Instruments et barre">
+  <div class="inst">
+    <div class="dial"><span>Vitesse</span><strong id="iSog">0,0</strong><em>nd</em></div>
+    <div class="dial"><span>Cap compas</span><strong id="iHdg">000</strong><em>°</em></div>
+    <div class="dial"><span>Vent apparent</span><strong id="iAws">0</strong><em id="iAwa">nd</em></div>
+    <div class="dial"><span>Vent réel</span><strong id="iTws">0</strong><em>nd</em></div>
+    <div class="dial heel" id="dHeel"><canvas id="heelCv" width="240" height="132"></canvas><div><span>Gîte</span><strong id="iHeel">0</strong><em>°</em></div></div>
+  </div>
+  <div class="block">
+    <h3>Barre <span id="iRud">0°</span></h3>
+    <div class="helm">
+      <svg id="wheel" viewBox="-60 -60 120 120" aria-label="Barre à roue"><g id="wheelG" stroke="#cfe0e6" fill="none" stroke-linecap="round"><circle r="50" stroke-width="7"/><circle r="9" stroke-width="5"/><path d="M0-9V-50M0 9V50M-9 0H-50M9 0H50M-6-6L-35-35M6 6L35 35M6-6L35-35M-6 6L-35 35" stroke-width="4"/><circle cy="-50" r="5" fill="#c2187a" stroke="none"/></g></svg>
+      <div class="pilot">
+        <button class="wide" id="pOn">Pilote : non</button>
+        <button id="pM">−5°</button><button id="pP">+5°</button>
+        <button class="wide" id="pC">Barre au centre</button>
+      </div>
+    </div>
+  </div>
+  <div class="block">
+    <div class="score"><span>Score en cours</span><b id="iScore">100</b></div>
+    <div class="score" style="margin-top:4px"><span>Grand-voile</span><b id="iMain" style="font-size:16px">pleine</b></div>
+  </div>
+</aside>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#05090cd9;display:grid;place-items:center;padding:16px;z-index:10;overflow-y:auto}
+.ov[hidden]{display:none}
+.card{background:#f6f9fa;color:#10232c;border-radius:18px;max-width:880px;width:100%;padding:clamp(18px,3vw,28px);max-height:calc(100dvh - 32px);overflow-y:auto}
+.card h2{font:700 34px/1.05 'Barlow Condensed';margin:0 0 6px;text-wrap:balance}
+.card p.lead{margin:0 0 16px;color:#4c6470;max-width:64ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.card h4{margin:0 0 8px;font:600 14px Barlow;color:#0a6f70}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #dde7ea;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#0a8f8f;margin-top:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:#e3edf0;color:#10232c;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{background:#0a8f8f;color:#fff}
+details{margin-top:12px;background:#e9f1f3;border-radius:12px;padding:10px 14px}
+details summary{font-weight:600;cursor:pointer;min-height:32px}
+details ol{margin:8px 0 0;padding-left:22px}details li{margin:5px 0}
+.go{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap;align-items:center}
+.primary{background:#c2187a;color:#fff;font-weight:700;font-size:17px;padding:0 24px}
+.ghost{background:#e3edf0;color:#10232c;font-weight:600}
+.stars{font-size:40px;letter-spacing:4px;color:#d99a12}
+.big{font:700 64px/1 'Barlow Condensed'}
+.events{list-style:none;padding:0;margin:10px 0}
+.events li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #dde7ea;font-size:15px}
+.events b{white-space:nowrap}.neg{color:#b02b1f}.pos{color:#1f7a46}
+.note{font-size:13px;color:#4c6470}
+</style>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Prise de ris en mer</h2>
+    <p class="lead">Vous remontez au près par 14 nœuds sur un croiseur de 38 pieds, grand-voile haute et génois déroulé. Le vent va forcir. Réduisez la toile à temps, depuis le cockpit, sans casse ni départ au lof.</p>
+    <div class="grid2">
+      <div>
+        <h4>Préparation</h4>
+        <label class="check"><input type="checkbox" id="p1">Gilets et longes capelés, équipage prévenu de la manœuvre</label>
+        <label class="check"><input type="checkbox" id="p2">Bosses de ris claires, sans nœud, prêtes à border</label>
+        <label class="check"><input type="checkbox" id="p3">Rôles répartis : un barreur (ou le pilote), un équipier au roof</label>
+        <div class="chips">
+          <button class="chip" id="tLoad" aria-pressed="false">Bateau chargé</button>
+          <button class="chip" id="tHard" aria-pressed="false">Coup de vent plus fort (26 nd)</button>
+        </div>
+      </div>
+      <div>
+        <h4>La manœuvre</h4>
+        <details open><summary>Prendre un ris, étape par étape</summary><ol>
+          <li>Se mettre au près, pilote engagé ou barreur au cap.</li>
+          <li>Choquer l'écoute de GV pour déventer la voile.</li>
+          <li>Choquer le hale-bas.</li>
+          <li>Reprendre la balancine : elle tiendra la bôme.</li>
+          <li>Choquer la drisse jusqu'à la marque du ris.</li>
+          <li>Border la bosse d'amure du ris.</li>
+          <li>Réétarquer la drisse.</li>
+          <li>Border la bosse d'empointure.</li>
+          <li>Relâcher la balancine, reprendre le hale-bas, border l'écoute.</li>
+        </ol></details>
+        <p class="note">Bloqueur : on peut toujours border à travers un bloqueur fermé, mais pour choquer il faut l'ouvrir. Un bloqueur ouvert sur un bout chargé, sans le tenir, et le bout file.</p>
+      </div>
+    </div>
+    <div class="go"><button class="primary" id="btnGo">Larguer, cap au près</button></div>
+  </div>
+</div>
+<div class="ov" id="debrief" hidden>
+  <div class="card">
+    <div class="grid2">
+      <div><h2 id="dTitle">Ris pris</h2><div class="stars" id="dStars"></div><div class="big" id="dScore"></div><p class="lead" id="dSub"></p></div>
+      <div><h4>Ce qui s'est passé</h4><ul class="events" id="dEvents"></ul><h4>Pour la prochaine fois</h4><ul id="dTips"></ul></div>
+    </div>
+    <div class="go"><button class="primary" id="btnRetry">Recommencer</button></div>
+  </div>
+</div>
+<script>/*SAIL*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
