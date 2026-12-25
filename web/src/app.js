@@ -13,6 +13,17 @@ const SCENARIOS = [
 let cfg = { ...SCENARIOS[0], loaded: false, help: true };
 try { const saved = JSON.parse(localStorage.getItem('manasail.cfg') || 'null'); if (saved) cfg = { ...cfg, ...saved }; } catch (e) {}
 
+// ---------- Embarcation ----------
+const BOATS = {
+  cata: { name: 'Catamaran 42 pi', helm: 'wheel', txt: 'Deux moteurs, une barre à roue : on manœuvre surtout aux moteurs.' },
+  roue: { name: 'Monocoque 38 pi, barre à roue', helm: 'wheel', txt: 'Un moteur in-bord à hélice à droite : en marche arrière, l\u2019arrière part à bâbord (effet de pas). Le safran ne travaille qu\u2019avec de la vitesse ou un coup de gaz en avant. Propulseur d\u2019étrave disponible.' },
+  franche: { name: 'Monocoque 25 pi, barre franche', helm: 'tiller', txt: 'Barre franche : on pousse la barre du côté opposé à celui où l\u2019on veut aller. Effet de pas marqué en marche arrière.' },
+  horsbord: { name: 'Semi-rigide 6 m, hors-bord', helm: 'console', txt: 'Le moteur hors-bord s\u2019oriente avec le volant : il pousse dans la direction où il pointe. Bateau léger qui dérape et part vite au vent.' },
+  jetski: { name: 'Jet-ski', helm: 'bars', txt: 'Le jet se dirige au guidon : pas de gaz, pas de direction. Marche arrière faible. Très sensible au vent.' },
+};
+const BOATKEY = (() => { let k = new URLSearchParams(location.search).get('boat'); if (!k) try { k = JSON.parse(localStorage.getItem('manasail.boat') || '""'); } catch (e) {} return BOATS[k] ? k : 'cata'; })();
+const SPEC = S.SPECS[BOATKEY], NE = SPEC.engines.length, HELM = BOATS[BOATKEY].helm;
+
 // ---------- État ----------
 const marina = S.makeMarina();
 let boat, env, t, phase, events, score, ctrl, trail, lastHit, prep, camera, view = 'boat', paused = true, crew = null, stopped = false;
@@ -23,7 +34,7 @@ const gear = [0, 0], gearT = [0, 0];
 const thrustFrac = a => a < CRAN_END ? IDLE : IDLE + (a - CRAN_END) / (1 - CRAN_END) * (1 - IDLE);
 const LEVER_STEPS = (() => { const g = []; for (let v = 0.36; v <= 1.001; v += 0.08) g.push(+v.toFixed(2)); return [...g.map(v => -v).reverse(), -CRAN, 0, CRAN, ...g]; })();
 function engineCmd(dt) {
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < NE; i++) {
     const l = ctrl.lever[i], want = Math.abs(l) < NEUTRAL ? 0 : Math.sign(l);
     if (want === 0) { gear[i] = 0; gearT[i] = 0; }
     else if (gear[i] !== want) {
@@ -40,13 +51,14 @@ let coupled = false;
 // modes : 'full' (exercice noté complet), 'vhf' (appel à la capitainerie seul), 'libre' (sans points)
 let mode = (new URLSearchParams(location.search).get('mode') || '').replace(/[^a-z]/g, '');
 if (!['full', 'vhf', 'libre'].includes(mode)) mode = 'full';
+if (BOATKEY !== 'cata') mode = 'libre'; // les exercices notés existent pour l'instant au catamaran
 
 function newRun() {
   const st = marina.start;
-  boat = S.makeBoat(S.CATA42, { x: st.x, y: st.y, headingDeg: st.headingDeg, u: st.u, loaded: cfg.loaded });
+  boat = S.makeBoat(SPEC, { x: st.x, y: st.y, headingDeg: st.headingDeg, u: st.u, loaded: cfg.loaded });
   env = { wind: S.windVector(cfg.wD, cfg.wS), current: S.currentVector(cfg.cD, cfg.cS), gusts: cfg.gust ? 0.35 : 0 };
   t = 0; phase = 'approach'; events = []; score = 100; trail = []; lastHit = {}; crew = null; stopped = false;
-  ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0;
+  ctrl.throttle = SPEC.engines.map(() => 0); ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0; ctrl.bow = 0;
   prep = ['p1', 'p2', 'p3'].map(id => mode !== 'full' || $(id).checked);
   const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant'];
   prep.forEach((ok, i) => { if (!ok) addEvent(prepNames[i], -5); });
@@ -96,6 +108,7 @@ function audioStart() {
 function audioEngines() {
   if (!audio.ctx) return;
   audio.eng.forEach((e, i) => {
+    if (i >= NE) { e.g.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); return; }
     const la = Math.abs(ctrl.lever[i]), th = boat.fouled[i] || stopped || la < CRAN_END ? 0 : (la - CRAN_END) / (1 - CRAN_END);
     const on = audio.on && !paused && !stopped && !boat.fouled[i];
     e.g.gain.setTargetAtTime(on ? 0.035 + 0.05 * th : 0, audio.ctx.currentTime, 0.1);
@@ -141,7 +154,7 @@ requestAnimationFrame(loop);
 function simStep(dt) {
   engineCmd(dt);
   const prev = { x: boat.x, y: boat.y, psi: boat.psi };
-  const c = stopped ? { throttle: [0, 0], rudder: ctrl.rudder } : ctrl;
+  const c = stopped ? { throttle: SPEC.engines.map(() => 0), rudder: ctrl.rudder } : ctrl;
   S.step(boat, c, env, t, dt); t += dt;
   // pendille qu'on étarque progressivement
   const pd = boat.lines.find(l => l.name === 'pendille');
@@ -285,7 +298,7 @@ $('aPend').onclick = () => {
 $('aStop').onclick = () => {
   const moving = ctrl.lever.some(v => Math.abs(v) >= NEUTRAL);
   if (moving) addEvent('Moteurs coupés sans repasser au point mort', -5);
-  stopped = { wait: 4 }; ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; renderThrottles(); updateButtons();
+  stopped = { wait: 4 }; ctrl.throttle = SPEC.engines.map(() => 0); ctrl.lever = [0, 0]; renderThrottles(); updateButtons();
   setTask('Moteurs coupés. Le bateau se pose sur ses amarres…');
 };
 
@@ -382,7 +395,7 @@ function draw() {
     if (ln.name === 'pendille') { cx.lineTo(X(ln.ax), Y(ln.ay)); } else { cx.lineTo(X(ln.ax), Y(ln.ay)); }
     cx.stroke();
   }
-  drawCata(X, Y, s);
+  if (BOATKEY === 'cata') drawCata(X, Y, s); else drawMono(X, Y, s);
   drawHud();
 }
 function dot(x, y, r, c) { cx.fillStyle = c; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.fill(); }
@@ -443,6 +456,31 @@ function drawCata(X, Y, s) {
   });
   cx.restore();
 }
+// monocoques, semi-rigide et jet-ski : coque vue du dessus, étrave vers le haut de l'écran
+function drawMono(X, Y, s) {
+  const Sp = SPEC, L = Sp.L * s, B = Sp.B * s;
+  cx.save(); cx.translate(X(boat.x), Y(boat.y)); cx.rotate(boat.psi);
+  const k = Sp.kind;
+  cx.fillStyle = k === 'jet' ? '#f5c400' : k === 'rib' ? '#e9ecee' : '#ffffff'; cx.strokeStyle = k === 'rib' ? '#5a6870' : '#0a6f70'; cx.lineWidth = k === 'rib' ? Math.max(3, 0.35 * s) : 2;
+  cx.beginPath(); cx.moveTo(0, -L / 2); cx.bezierCurveTo(B * 0.62, -L * 0.3, B / 2, L * 0.25, B * 0.42, L / 2); cx.lineTo(-B * 0.42, L / 2); cx.bezierCurveTo(-B / 2, L * 0.25, -B * 0.62, -L * 0.3, 0, -L / 2); cx.closePath(); cx.fill(); cx.stroke();
+  cx.lineWidth = 1.5; cx.strokeStyle = '#0a3d3d';
+  if (k === 'mono') { dot(0, -L * 0.08, Math.max(2.5, 0.2 * s), '#0a3d3d'); cx.fillStyle = '#e3eef0'; cx.fillRect(-B * 0.3, L * 0.18, B * 0.6, L * 0.26); cx.strokeRect(-B * 0.3, L * 0.18, B * 0.6, L * 0.26); }
+  if (k === 'rib') { cx.fillStyle = '#9aa7ad'; cx.fillRect(-B * 0.18, -L * 0.02, B * 0.36, L * 0.16); }
+  if (k === 'jet') { cx.fillStyle = '#20313a'; cx.fillRect(-B * 0.18, -L * 0.05, B * 0.36, L * 0.42); cx.strokeStyle = '#20313a'; cx.lineWidth = Math.max(2, 0.12 * s); cx.beginPath(); cx.moveTo(-B * 0.35, -L * 0.12); cx.lineTo(B * 0.35, -L * 0.12); cx.stroke(); }
+  // safran(s)
+  const rd = ctrl.rudder * Sp.rudderMax;
+  for (const r of Sp.rudders) { cx.save(); cx.translate(r.y * s, -r.x * s); cx.rotate(-rd); cx.strokeStyle = '#10232c'; cx.lineWidth = Math.max(2, 0.12 * s); cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(0, 0.8 * s); cx.stroke(); cx.restore(); }
+  // poussée (orientée pour hors-bord et jet)
+  boat.thrust.forEach((T, i) => {
+    const e = Sp.engines[i], ex = e.y * s, ey = -e.x * s, d = Sp.vectorMax ? ctrl.rudder * Sp.vectorMax : 0;
+    if (Sp.drive === 'outboard') { cx.save(); cx.translate(ex, ey); cx.rotate(-d); cx.fillStyle = '#20313a'; cx.fillRect(-0.25 * s, 0, 0.5 * s, 0.7 * s); cx.restore(); }
+    if (boat.fouled[i]) { cx.fillStyle = '#d1392b'; cx.font = '700 ' + Math.max(12, s) + 'px Barlow'; cx.textAlign = 'center'; cx.fillText('✕', ex, ey + 0.4 * s); cx.textAlign = 'left'; return; }
+    const len = (T / Sp.Tmax) * Math.max(2.5, Sp.L * 0.4) * s; if (Math.abs(len) < 2) return;
+    arrow(ex, ey, ex - Math.sin(d) * len, ey - Math.cos(d) * len, T > 0 ? '#2f9e5b' : '#d1392b', Math.max(3, 0.22 * s));
+  });
+  if (Sp.bow && ctrl.bow) { const by = -Sp.bow.x * s; arrow(0, by, ctrl.bow * 2.2 * s, by, '#2f9e5b', Math.max(2.5, 0.18 * s)); }
+  cx.restore();
+}
 function arrow(x1, y1, x2, y2, c, w) {
   const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.max(7, w * 2.6);
   cx.strokeStyle = c; cx.fillStyle = c; cx.lineWidth = w; cx.lineCap = 'round';
@@ -487,7 +525,7 @@ function updateUI() {
   $('iGap').textContent = near ? fmt(Math.max(0, ds.gap)) : '–';
   $('dGap').classList.toggle('alert', near && ds.gap < 0.6);
   $('iRud').textContent = Math.round(Math.abs(ctrl.rudder * 35)) + '° ' + (ctrl.rudder > 0.01 ? 'Td' : ctrl.rudder < -0.01 ? 'Bd' : '');
-  ['P', 'S'].forEach((k, i) => {
+  ['P', 'S'].slice(0, NE).forEach((k, i) => {
     const l = ctrl.lever[i], a = Math.abs(l);
     const rpm = a < CRAN_END ? 800 : Math.round((800 + 2400 * (a - CRAN_END) / (1 - CRAN_END)) / 50) * 50;
     $('r' + k).textContent = boat.fouled[i] ? 'calé' : stopped ? 'coupé' : a < NEUTRAL ? 'N · 800 tr' : !gear[i] ? 'inverseur…' : (l > 0 ? 'AV ' : 'AR ') + rpm + ' tr';
@@ -498,7 +536,7 @@ function updateUI() {
 
 // ---------- Commandes ----------
 function renderThrottles() {
-  ['P', 'S'].forEach((k, i) => {
+  ['P', 'S'].slice(0, NE).forEach((k, i) => {
     const tr = $('t' + k), kn = $('k' + k), v = ctrl.lever[i], a = Math.abs(v);
     const hgt = tr.clientHeight - 44;
     kn.style.top = (22 + (1 - (v + 1) / 2) * hgt) + 'px';
@@ -552,16 +590,40 @@ $('btnCouple').onclick = () => { coupled = !coupled; $('btnCouple').setAttribute
 const wheel = $('wheel'); let wheelStart = null;
 function setRudder(v) {
   ctrl.rudder = Math.max(-1, Math.min(1, v));
-  $('wheelG').setAttribute('transform', 'rotate(' + (ctrl.rudder * 540) + ')'); // 1,5 tour de butée à butée
+  const rot = HELM === 'tiller' ? ctrl.rudder * 38 + ' 0 -40' : HELM === 'bars' ? ctrl.rudder * 35 : ctrl.rudder * 540; // roue : 1,5 tour de butée à butée
+  $('wheelG').setAttribute('transform', 'rotate(' + rot + ')');
+}
+// barre franche, volant de console ou guidon selon l'embarcation
+if (HELM === 'tiller') {
+  $('helmTitle').textContent = 'Barre franche'; wheel.setAttribute('aria-label', 'Barre franche : poussez du côté opposé au virage');
+  $('wheelG').innerHTML = '<circle r="7" fill="#cfe0e6" stroke="none" cy="-40"/><path d="M0-40V48" stroke-width="9"/><circle r="6" cy="48" fill="#c2187a" stroke="none"/>';
+} else if (HELM === 'bars') {
+  $('helmTitle').textContent = 'Guidon'; wheel.setAttribute('aria-label', 'Guidon du jet-ski');
+  $('wheelG').innerHTML = '<path d="M-50 0H50" stroke-width="8"/><path d="M-50-8V8M50-8V8" stroke-width="10"/><circle r="10" stroke-width="5"/>';
+} else if (HELM === 'console') { $('helmTitle').textContent = 'Volant (oriente le hors-bord)'; }
+{ const rs = document.querySelector('.rud span'); if (rs) rs.textContent = HELM === 'tiller' ? 'Safran' : HELM === 'console' ? 'Hors-bord' : HELM === 'bars' ? 'Jet' : SPEC.rudders.length > 1 ? 'Safrans' : 'Safran'; }
+if (NE === 1) {
+  $('thrTitle').innerHTML = BOATKEY === 'jetski' ? 'Gâchette et marche arrière' : 'Manette moteur <span>monolevier</span>';
+  $('tS').parentElement.hidden = true; $('btnCouple').hidden = true;
+  const eng = $('tP').parentElement.querySelector('.eng'); if (eng) eng.firstChild.textContent = 'Moteur';
+}
+if (SPEC.bow) {
+  const blk = document.createElement('div'); blk.className = 'block';
+  blk.innerHTML = '<h3>Propulseur d\u2019étrave</h3><div style="display:flex;gap:8px"><button class="act" id="bowL" style="flex:1;justify-content:center">◀ Bâbord</button><button class="act" id="bowR" style="flex:1;justify-content:center">Tribord ▶</button></div>';
+  $('wheel').closest('.block').after(blk);
+  for (const [id, v] of [['bowL', -1], ['bowR', 1]]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); ctrl.bow = v; b.classList.add('ready'); }); const off = () => { ctrl.bow = 0; b.classList.remove('ready'); }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
 }
 wheel.addEventListener('pointerdown', e => {
   wheel.setPointerCapture(e.pointerId);
   const r = wheel.getBoundingClientRect();
-  wheelStart = { a: Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)), v: ctrl.rudder, acc: 0 };
+  wheelStart = { a: Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)), v: ctrl.rudder, acc: 0, x: e.clientX };
 });
 wheel.addEventListener('pointermove', e => {
   if (!wheelStart || !wheel.hasPointerCapture(e.pointerId)) return;
   const r = wheel.getBoundingClientRect();
+  // barre franche : on la pousse à gauche pour venir à droite ; guidon : glisser à droite pour tourner à droite
+  if (HELM === 'tiller') { setRudder(wheelStart.v - (e.clientX - wheelStart.x) / (r.width * 0.8)); return; }
+  if (HELM === 'bars') { setRudder(wheelStart.v + (e.clientX - wheelStart.x) / (r.width * 0.8)); return; }
   const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
   let d = a - wheelStart.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
   wheelStart.acc += d; wheelStart.a = a;
@@ -699,7 +761,8 @@ for (const el of document.querySelectorAll('.toPort')) { el.hidden = !onSite; el
 // ---------- Briefing ----------
 const SCN = () => SCENARIOS.find(s => s.id === cfg.id) || { name: 'Conditions libres' };
 function renderBrief() {
-  for (const b of $('modeSel').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  for (const b of $('modeSel').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.mode === mode); b.disabled = BOATKEY !== 'cata' && b.dataset.mode !== 'libre'; }
+  if (BOATKEY !== 'cata') { $('brief').querySelector('h2').textContent = 'Navigation libre · ' + BOATS[BOATKEY].name; $('brief').querySelector('.lead').textContent = BOATS[BOATKEY].txt + ' Entrez dans le port, essayez les places, sortez, recommencez : pas de points.'; $('boatNote').hidden = false; $('boatNote').textContent = 'Les exercices notés de cette embarcation arrivent ; pour l\u2019instant, l\u2019exercice noté complet et l\u2019appel VHF se font au catamaran.'; }
   $('btnGo').textContent = mode === 'libre' ? 'Naviguer' : mode === 'vhf' ? 'Prendre la VHF' : 'Larguer les amarres';
   const list = $('scnList'); list.innerHTML = '';
   for (const sc of SCENARIOS) {
@@ -719,16 +782,16 @@ $('tLoad').onclick = () => { cfg.loaded = !cfg.loaded; renderBrief(); };
 $('tHelp').onclick = () => { cfg.help = !cfg.help; renderBrief(); };
 function start() {
   try { localStorage.setItem('manasail.cfg', JSON.stringify(cfg)); } catch (e) {}
-  $('scnName').textContent = (mode === 'libre' ? 'Navigation libre' : mode === 'vhf' ? 'Appel à la capitainerie' : 'Amarrage à la pendille') + ' · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
+  $('scnName').textContent = (mode === 'libre' ? 'Navigation libre' : mode === 'vhf' ? 'Appel à la capitainerie' : 'Amarrage à la pendille') + ' · ' + BOATS[BOATKEY].name + ' · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
   newRun(); setRudder(0); renderThrottles();
   $('brief').hidden = true; $('debrief').hidden = true; paused = false; $('btnPause').textContent = 'Pause';
   audioStart(); audioEngines();
 }
 $('btnGo').onclick = start;
-for (const b of $('modeSel').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; history.replaceState(null, '', '?mode=' + mode); renderBrief(); };
+for (const b of $('modeSel').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; history.replaceState(null, '', '?mode=' + mode + '&boat=' + BOATKEY); renderBrief(); };
 $('btnMenu').onclick = () => { paused = true; $('debrief').hidden = true; $('brief').hidden = false; renderBrief(); audioEngines(); };
 $('btnReset').onclick = () => { newRun(); setRudder(0); renderThrottles(); paused = false; audioEngines(); };
-$('btnFree').onclick = () => { mode = 'libre'; history.replaceState(null, '', '?mode=libre'); start(); };
+$('btnFree').onclick = () => { mode = 'libre'; history.replaceState(null, '', '?mode=libre&boat=' + BOATKEY); start(); };
 $('btnRetry').onclick = start;
 $('btnConditions').onclick = () => { $('debrief').hidden = true; $('brief').hidden = false; renderBrief(); };
 

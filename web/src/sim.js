@@ -22,7 +22,39 @@ const Sim = (() => {
     rudderMax: 35 * DEG,
     windAreaSide: 40, windAreaFront: 20, windCdSide: 1.2, windCdFront: 1.0,
     windCE: 1.0,               // centre de poussée du fardage, en avant du centre (m)
+    engines: [{ x: -5.4, y: -2.75 }, { x: -5.4, y: 2.75 }], rudders: [{ x: -5.6, y: -2.75 }, { x: -5.6, y: 2.75 }],
+    drive: 'shaft', propWalk: 0.03,
   };
+  // Monocoque 38 pi, barre à roue, un moteur in-bord, hélice à droite, propulseur d'étrave
+  const MONO38 = {
+    name: 'Monocoque 38 pi', kind: 'mono', L: 11.6, B: 3.9, massLight: 7400, massLoaded: 8600,
+    engines: [{ x: -3.6, y: 0 }], rudders: [{ x: -4.2, y: 0 }], drive: 'shaft', propWalk: 0.13,
+    bow: { x: 5.2, T: 1000 },
+    Tmax: 3000, reverseEff: 0.55, thrustTau: 0.6, Cx: 160, CxLin: 250, Cy: 9000, CyLin: 3000, Cr: 300000, CrLin: 30000,
+    kRudder: 650, washK: 300, rudderMax: 35 * DEG, windAreaSide: 22, windAreaFront: 10, windCdSide: 1.2, windCdFront: 1.0, windCE: 1.5,
+  };
+  // Monocoque 25 pi, barre franche, petit in-bord
+  const MONO25 = {
+    name: 'Monocoque 25 pi', kind: 'mono', L: 7.6, B: 2.6, massLight: 2300, massLoaded: 2800,
+    engines: [{ x: -2.6, y: 0 }], rudders: [{ x: -3.4, y: 0 }], drive: 'shaft', propWalk: 0.15,
+    Tmax: 1100, reverseEff: 0.55, thrustTau: 0.5, Cx: 95, CxLin: 120, Cy: 3500, CyLin: 1500, Cr: 60000, CrLin: 8000,
+    kRudder: 330, washK: 150, rudderMax: 38 * DEG, windAreaSide: 12, windAreaFront: 5, windCdSide: 1.2, windCdFront: 1.0, windCE: 1.0,
+  };
+  // Semi-rigide 6 m, moteur hors-bord orientable (pas de safran)
+  const RIB6 = {
+    name: 'Semi-rigide 6 m', kind: 'rib', L: 6, B: 2.4, massLight: 1000, massLoaded: 1300,
+    engines: [{ x: -2.9, y: 0 }], rudders: [], drive: 'outboard', propWalk: 0.05, vectorMax: 30 * DEG,
+    Tmax: 2600, reverseEff: 0.25, thrustTau: 0.35, Cx: 11, CxLin: 90, Cy: 900, CyLin: 600, Cr: 15000, CrLin: 3000,
+    kRudder: 0, washK: 1, rudderMax: 30 * DEG, windAreaSide: 6, windAreaFront: 3, windCdSide: 1.1, windCdFront: 0.9, windCE: 0.6,
+  };
+  // Véhicule nautique à moteur : jet orientable, pas de gaz = pas de direction
+  const JETSKI = {
+    name: 'Jet-ski', kind: 'jet', L: 3.3, B: 1.2, massLight: 380, massLoaded: 480,
+    engines: [{ x: -1.5, y: 0 }], rudders: [], drive: 'jet', propWalk: 0, vectorMax: 25 * DEG,
+    Tmax: 1800, reverseEff: 0.2, thrustTau: 0.25, Cx: 4, CxLin: 60, Cy: 300, CyLin: 250, Cr: 2500, CrLin: 600,
+    kRudder: 0, washK: 1, rudderMax: 25 * DEG, windAreaSide: 1.5, windAreaFront: 0.8, windCdSide: 1.1, windCdFront: 0.9, windCE: 0.2,
+  };
+  const SPECS = { cata: CATA42, roue: MONO38, franche: MONO25, horsbord: RIB6, jetski: JETSKI };
 
   function windVector(fromDeg, kn) { // vecteur vitesse de l'air (vers où il souffle)
     const a = fromDeg * DEG, s = kn * KN;
@@ -47,8 +79,8 @@ const Sim = (() => {
       Iz: mass * Math.pow(0.28 * spec.L, 2) * 1.3,
       x: opts.x ?? 0, y: opts.y ?? 0, psi: (opts.headingDeg ?? 0) * DEG,
       u: opts.u ?? 0, v: 0, r: 0,   // vitesses par rapport à l'eau (repère bateau)
-      thrust: [0, 0],               // [bâbord, tribord], N
-      fouled: [false, false],       // hélice prise dans une pendille
+      thrust: spec.engines.map(() => 0), // N, une valeur par moteur ([bâbord, tribord] sur le catamaran)
+      fouled: spec.engines.map(() => false), // hélice prise dans une pendille
       lines: [],                    // amarres (ressorts) : {bx, by, ax, ay, rest, k}
     };
   }
@@ -77,9 +109,13 @@ const Sim = (() => {
     let X = 0, Y = 0, N = 0;
     const add = (fx, fy, px, py) => { X += fx; Y += fy; N += px * fy - py * fx; };
 
-    // Hélices
-    const ys = [-S.enginesY, S.enginesY];
-    for (let i = 0; i < 2; i++) add(b.thrust[i], 0, S.enginesX, ys[i]);
+    // Hélices (orientables pour un hors-bord ou un jet), pas d'hélice en marche arrière
+    S.engines.forEach((e, i) => {
+      const T = b.thrust[i], d = S.vectorMax ? ctrl.rudder * S.vectorMax : 0;
+      add(T * Math.cos(d), -T * Math.sin(d), e.x, e.y);
+      if (T < 0 && S.propWalk) add(0, S.propWalk * T, e.x, e.y); // hélice à droite : l'arrière part à bâbord en marche arrière
+    });
+    if (S.bow && ctrl.bow) add(0, ctrl.bow * S.bow.T, S.bow.x, 0); // propulseur d'étrave
 
     // Carène
     X += -S.Cx * b.u * Math.abs(b.u) - S.CxLin * b.u;
@@ -88,9 +124,10 @@ const Sim = (() => {
 
     // Safrans, chacun derrière son hélice
     const delta = ctrl.rudder * S.rudderMax;
-    const vt = b.v + b.r * S.rudderX; // flux transversal au safran
-    for (let i = 0; i < 2; i++) {
-      const wash = b.thrust[i] > 0 ? Math.sqrt(b.thrust[i] / S.washK) : 0;
+    const vt = b.v + b.r * (S.rudders[0] ? S.rudders[0].x : 0); // flux transversal au safran
+    for (let i = 0; i < S.rudders.length; i++) {
+      const rx = S.rudders[i].x, ry = S.rudders[i].y, Ti = b.thrust[Math.min(i, b.thrust.length - 1)];
+      const wash = Ti > 0 ? Math.sqrt(Ti / S.washK) : 0;
       const V = b.u + wash;
       let fy;
       if (V >= 0) {
@@ -99,7 +136,7 @@ const Sim = (() => {
       } else {
         fy = -0.7 * S.kRudder * V * Math.abs(V) * delta;
       }
-      add(0, fy, S.rudderX, ys[i]);
+      add(0, fy, rx, ry);
     }
 
     // Vent sur le fardage
@@ -132,8 +169,8 @@ const Sim = (() => {
   function step(b, ctrl, env, t, dt) {
     const S = b.spec;
     // Moteurs : la poussée suit la commande avec un temps de réponse
-    for (let i = 0; i < 2; i++) {
-      const c = b.fouled[i] ? 0 : ctrl.throttle[i];
+    for (let i = 0; i < b.thrust.length; i++) {
+      const c = b.fouled[i] ? 0 : (ctrl.throttle[i] || 0);
       const target = S.Tmax * (c >= 0 ? c : c * S.reverseEff);
       b.thrust[i] += (target - b.thrust[i]) * Math.min(1, dt / S.thrustTau);
     }
@@ -218,10 +255,9 @@ const Sim = (() => {
   // Une hélice qui tourne au-dessus d'une pendille près du quai l'aspire
   function checkFouling(b, m, ctrl) {
     const S = b.spec, events = [];
-    const ys = [-S.enginesY, S.enginesY];
-    for (let i = 0; i < 2; i++) {
-      if (b.fouled[i] || Math.abs(ctrl.throttle[i]) < 0.05) continue;
-      const p = toWorld(b, S.enginesX, ys[i]);
+    for (let i = 0; i < S.engines.length; i++) {
+      if (b.fouled[i] || Math.abs(ctrl.throttle[i] || 0) < 0.05) continue;
+      const p = toWorld(b, S.engines[i].x, S.engines[i].y);
       for (const pd of m.pendilles) {
         if (pd.slot === 0 && b.lines.length) continue; // la nôtre, une fois prise
         // la pendille remonte vers la surface sur ses 8 premiers mètres depuis le quai
@@ -265,6 +301,6 @@ const Sim = (() => {
     b.lines.push({ bx: S.L / 2 - 0.3, by: 0, ax: s.x, ay: s.y, rest: d + 0.5, k: 15000, name: 'pendille', tighten: d - 0.5 });
   }
 
-  return { KN, DEG, CATA42, SLOT_W, slotX, windVector, currentVector, gustFactor, makeBoat, step, forces, groundVelocity, toWorld, corners, rectPoly, polysOverlap, makeMarina, obstaclesHit, checkFouling, dockState, inPosition, attachSternLines, attachPendille, segDist };
+  return { KN, DEG, CATA42, MONO38, MONO25, RIB6, JETSKI, SPECS, SLOT_W, slotX, windVector, currentVector, gustFactor, makeBoat, step, forces, groundVelocity, toWorld, corners, rectPoly, polysOverlap, makeMarina, obstaclesHit, checkFouling, dockState, inPosition, attachSternLines, attachPendille, segDist };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

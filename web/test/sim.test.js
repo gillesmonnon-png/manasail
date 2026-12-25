@@ -105,3 +105,32 @@ test('hélice au-dessus d’une pendille voisine près du quai : engagée', () =
   const ev = Sim.checkFouling(b, m, { throttle: [0.3, 0.3], rudder: 0 });
   assert.ok(ev.length === 1 && b.fouled[0]);
 });
+
+// ---------- autres embarcations ----------
+{
+  const test = require('node:test'), assert = require('node:assert');
+  const S = require('../src/sim.js');
+  const calm = { wind: { x: 0, y: 0 }, current: { x: 0, y: 0 }, gusts: 0 };
+  const run = (k, ctrl, sec) => { const b = S.makeBoat(S.SPECS[k], {}); for (let i = 0; i < sec * 20; i++) S.step(b, ctrl, calm, i / 20, 0.05); return b; };
+  test('monocoque : un seul moteur, vitesse max plausible', () => {
+    const b = run('roue', { throttle: [1], rudder: 0 }, 60);
+    assert.ok(b.u / S.KN > 6 && b.u / S.KN < 8, 'vitesse ' + b.u / S.KN);
+  });
+  test('monocoque : effet de pas en marche arrière (l\u2019étrave part à tribord)', () => {
+    const b = run('franche', { throttle: [-0.6], rudder: 0 }, 15);
+    assert.ok(b.psi > 0.05, 'cap ' + b.psi / S.DEG);
+  });
+  test('jet-ski : sans gaz, pas de direction', () => {
+    const b = S.makeBoat(S.SPECS.jetski, { u: 3 });
+    for (let i = 0; i < 100; i++) S.step(b, { throttle: [0], rudder: 1 }, calm, i / 20, 0.05);
+    assert.ok(Math.abs(b.psi) < 0.02, 'cap ' + b.psi / S.DEG);
+  });
+  test('semi-rigide : le hors-bord orienté fait tourner', () => {
+    const b = run('horsbord', { throttle: [0.3], rudder: 1 }, 10);
+    assert.ok(b.r > 0.1, 'lacet ' + b.r);
+  });
+  test('propulseur d\u2019étrave : pousse l\u2019avant', () => {
+    const b = run('roue', { throttle: [0], rudder: 0, bow: 1 }, 6);
+    assert.ok(b.psi > 0.05, 'cap ' + b.psi / S.DEG);
+  });
+}

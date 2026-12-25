@@ -180,7 +180,7 @@ const BOATS = [
 ];
 // common : exercice commun à toutes les embarcations, validé une seule fois
 const EX = [
-  { id: 'libre-cata', name: 'Navigation libre au port, sans points', boats: ['cata'], practice: true, href: 'amarrage.html?mode=libre', note: 'Prendre en main les deux moteurs, conditions au choix' },
+  ...[['cata', 'deux moteurs et barre à roue'], ['roue', 'un moteur, effet de pas, propulseur d\u2019étrave'], ['franche', 'barre franche, effet de pas'], ['horsbord', 'hors-bord orientable, bateau léger'], ['jetski', 'jet orientable : pas de gaz, pas de direction']].map(([b, n]) => ({ id: 'libre-' + b, name: 'Navigation libre au port, sans points', boats: [b], practice: true, href: 'amarrage.html?mode=libre&boat=' + b, note: n })),
   { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html?mode=vhf', note: 'Canal du port, demande de place, collationnement' },
   { id: 'iala-a', name: 'Balisage IALA région A', boats: '*', common: true, href: 'autorites.html', note: 'Bureau des autorités : latérales, cardinales, dangers' },
   { id: 'croisiere-hyeres', name: 'Croisière Hyères – Porquerolles – Port-Cros', boats: ['roue', 'franche', 'cata'], href: 'croisiere-hyeres.html', note: 'Scénario Capt\u2019n : mouillage, grain, bouée du parc · sauvegarde et reprise' },
@@ -216,7 +216,7 @@ let prof = store.get('manasail.profile', { name: '' });
 function renderCapt() {
   const n = prof.name || 'Capt\u2019n', p = points();
   $('cName').textContent = n; $('av').textContent = (n.trim()[0] || 'C').toUpperCase();
-  $('cGrade').textContent = grade(p) + ' · ' + p + ' point' + (p > 1 ? 's' : '');
+  $('cGrade').textContent = grade(p) + ' · ' + p + ' point' + (p > 1 ? 's' : '') + (user ? ' · connecté' : sb ? ' · non connecté' : '');
 }
 
 // catways : un par embarcation, avec la progression en anneau
@@ -249,7 +249,7 @@ function boatShape(id, x, y) {
 }
 
 // ---------- comptes (Supabase, partagés avec l'écosystème ManaQuest) ----------
-let sb = null, user = null, authMode = 'signup', authMsg = '';
+let sb = null, user = null, authMode = 'signup', authMsg = '', recovery = false;
 try { sb = supabase.createClient('https://vpsbykisjmbnemqzttuq.supabase.co', 'sb_publishable_KSStuUXxAuKntqSLkxaQOQ_5JAVf-qD'); } catch (e) { sb = null; }
 async function syncFromServer() {
   if (!sb || !user) return;
@@ -272,6 +272,7 @@ let saveT;
 function saveProfile() { if (!sb || !user) return; clearTimeout(saveT); saveT = setTimeout(() => sb.from('manasail_profiles').upsert({ user_id: user.id, nickname: prof.name || null, boat, updated_at: new Date().toISOString() }), 600); }
 function accountHtml() {
   if (!sb) return '<p class="note">Connexion indisponible pour le moment : la progression reste sur cet appareil.</p>';
+  if (recovery) return '<form class="acct-form" id="newPwForm"><b>Nouveau mot de passe</b><label>Mot de passe (8 caractères au moins)<input type="password" id="aNew" autocomplete="new-password" minlength="8" required></label><button class="play" type="submit">Enregistrer</button>' + (authMsg ? '<p class="msg">' + esc(authMsg) + '</p>' : '') + '</form>';
   if (user) return '<div class="acct"><span>Compte : <b>' + esc(user.email) + '</b><br><small>Progression sauvegardée en ligne</small></span><button class="ghostb" id="logout">Se déconnecter</button></div>';
   const su = authMode === 'signup';
   return '<form class="acct-form" id="authForm"><div class="seg2"><button type="button" data-m="signup" aria-pressed="' + su + '">Créer un compte</button><button type="button" data-m="login" aria-pressed="' + !su + '">Se connecter</button></div>' +
@@ -279,6 +280,7 @@ function accountHtml() {
     '<label>Mot de passe<input type="password" id="aPass" autocomplete="' + (su ? 'new-password' : 'current-password') + '" minlength="8" required></label>' +
     '<button class="play" type="submit">' + (su ? 'Créer mon compte de capitaine' : 'Me connecter') + '</button>' +
     (authMsg ? '<p class="msg">' + esc(authMsg) + '</p>' : '') +
+    (su ? '' : '<button type="button" class="ghostb" id="forgot">Mot de passe oublié ?</button>') +
     '<p class="note">' + (su ? 'Votre progression actuelle sera rattachée au compte. Un compte ManaRide fonctionne aussi ici.' : 'Même compte que ManaRide si vous en avez un.') + '</p></form>';
 }
 function bindAccount() {
@@ -290,7 +292,8 @@ function bindAccount() {
       authMsg = '…'; const btn = f.querySelector('.play'); btn.disabled = true;
       try {
         const r = authMode === 'signup' ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-        if (r.error) authMsg = r.error.message.includes('Invalid login') ? 'E-mail ou mot de passe incorrect.' : r.error.message.includes('already registered') ? 'Ce compte existe déjà : connectez-vous.' : 'Erreur : ' + r.error.message;
+        if (r.error && r.error.message.includes('already registered')) { authMode = 'login'; authMsg = 'Cette adresse a déjà un compte (ManaRide ou le site ManaQuest) : connectez-vous avec le même mot de passe, ou « Mot de passe oublié ».'; }
+        else if (r.error) authMsg = r.error.message.includes('Invalid login') ? 'E-mail ou mot de passe incorrect. C\u2019est le mot de passe de ManaRide ou du site ManaQuest ; sinon, « Mot de passe oublié ».' : 'Erreur : ' + r.error.message;
         else if (!r.data.session) authMsg = 'Compte créé. Confirmez votre adresse depuis l\u2019e-mail reçu, puis connectez-vous.';
         else { authMsg = ''; user = r.data.session.user; setTimeout(syncFromServer, 0); }
       } catch (err) { authMsg = 'Pas de connexion au serveur, réessayez.'; }
@@ -298,10 +301,21 @@ function bindAccount() {
     };
   }
   const lo = $('logout'); if (lo) lo.onclick = async () => { await sb.auth.signOut(); };
+  const fg = $('forgot'); if (fg) fg.onclick = async () => {
+    const email = $('aMail').value.trim(); if (!email) { authMsg = 'Indiquez d\u2019abord votre e-mail.'; select('capitaine'); return; }
+    const r = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    authMsg = r.error ? 'Erreur : ' + r.error.message : 'E-mail envoyé : suivez le lien reçu pour choisir un nouveau mot de passe, il vous ramène ici.'; select('capitaine');
+  };
+  const np = $('newPwForm'); if (np) np.onsubmit = async e => {
+    e.preventDefault(); const r = await sb.auth.updateUser({ password: $('aNew').value });
+    if (r.error) authMsg = 'Erreur : ' + r.error.message; else { recovery = false; authMsg = ''; }
+    select('capitaine');
+  };
 }
 // Pas d'appel Supabase « attendu » dans ce rappel (verrou interne de supabase-js) : on affiche tout de suite, on synchronise juste après.
 if (sb) sb.auth.onAuthStateChange((ev, session) => {
   const was = user && user.id; user = session ? session.user : null;
+  if (ev === 'PASSWORD_RECOVERY') { recovery = true; setTimeout(() => select('capitaine'), 0); }
   renderCapt(); if (curSel === 'capitaine') select('capitaine');
   if (user && user.id !== was) setTimeout(syncFromServer, 0);
 });
