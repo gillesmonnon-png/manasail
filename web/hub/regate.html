@@ -71,6 +71,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{padd
   <div class="pill"><span>Prochaine marque</span><b id="iNext">Départ</b></div>
   <div class="pill"><span>Place</span><b id="iRank">–</b></div>
   <div class="sp"></div>
+  <button id="bStart" hidden style="background:#c2187a">Lancer le départ</button>
   <button id="bFast" aria-pressed="false">×1</button>
   <button id="bPause">Pause</button>
 </div>
@@ -92,7 +93,9 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{padd
     </ol>
     <p>Barre : ◀ ▶ (ou flèches du clavier). « Virer / empanner » fait passer le bateau sur l'autre bord. Laissez l'écoute automatique pour commencer, puis réglez-la vous-même : la jauge verte montre si la voile est bien réglée.</p>
     <div class="row"><b style="align-self:center">Vent :</b><button class="chip" data-w="8">Petit temps 8 nd</button><button class="chip" data-w="13" aria-pressed="true">Médium 13 nd</button><button class="chip" data-w="18">Brise 18 nd</button></div>
-    <div class="row"><b style="align-self:center">Concurrents :</b><button class="chip" data-l="0">Débutants</button><button class="chip" data-l="1" aria-pressed="true">Club</button><button class="chip" data-l="2">Coriaces</button></div>
+    <div class="row"><b style="align-self:center">Mode :</b><button class="chip" data-o="0" aria-pressed="true">Contre l’ordinateur</button><button class="chip" data-o="1">En ligne entre amis</button></div>
+    <div class="row" id="onRow" hidden><label style="display:grid;gap:4px;font-weight:600">Votre nom de bateau<input id="oName" maxlength="12" placeholder="ex. BEL 42" style="min-height:44px;border-radius:10px;border:1px solid #cfdde2;padding:0 10px;font:inherit"></label><label style="display:grid;gap:4px;font-weight:600">Code de la salle<input id="oCode" maxlength="6" placeholder="ex. NIEU1" style="min-height:44px;border-radius:10px;border:1px solid #cfdde2;padding:0 10px;font:inherit;text-transform:uppercase"></label><p style="flex-basis:100%;margin:0;font-size:14px">Tout le monde entre le même code. Le premier arrivé lance le départ ; le vent est celui qu’il a choisi.</p></div>
+    <div class="row" id="lvlRow"><b style="align-self:center">Concurrents :</b><button class="chip" data-l="0">Débutants</button><button class="chip" data-l="1" aria-pressed="true">Club</button><button class="chip" data-l="2">Coriaces</button></div>
     <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Aller sur la ligne</button></div>
   </div>
 </div>
@@ -105,6 +108,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{padd
     <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="ghost" id="bConf">Changer le vent</button><button class="primary" id="bAgain">Nouvelle régate</button></div>
   </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
@@ -147,6 +151,7 @@ let boats = [], me, startT = 60, phase = 'brief', paused = true, fast = 1, layli
 function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 2600); }
 function setup() {
   boats = []; t = -startT; phase = 'pre';
+  if (online) { me = makeBoat(0, myName, (Math.random() - 0.5) * 100, 1, true); boats.push(me); steer = 0; $('sheet').value = 30; return; }
   const names = ['BEL 207', 'NED 311', 'FRA 154', 'BEL 88', 'GER 402', 'BEL 19', 'GBR 76'];
   const sk = [[0.75, 0.85], [0.86, 0.94], [0.94, 1.0]][level];
   me = makeBoat(0, 'Vous', 0, 1, true); boats.push(me);
@@ -272,8 +277,9 @@ function loop(ts) {
   draw(); requestAnimationFrame(loop);
 }
 function sim(dt) {
-  t += dt;
-  if (phase === 'pre' && t >= 0) {
+  if (!(online && lobby)) t += dt;
+  if (online && !lobby && (bcT += dt) > 0.2) { bcT = 0; sendPos(); }
+  if (phase === 'pre' && t >= 0 && !(online && lobby)) {
     phase = 'race'; horn(1);
     let ocs = 0; for (const b of boats) if (b.early) { b.ocs = true; ocs++; }
     if (me.ocs) msg('Rappel individuel : vous étiez sur la ligne trop tôt ! Revenez la recouper', 'bad'); else msg('Top départ !', 'good');
@@ -283,6 +289,7 @@ function sim(dt) {
   if (tackReq) { tack(me); tackReq = false; }
   if (!autoSheet) me.boom = +$('sheet').value;
   for (const b of boats) {
+    if (b.remote) continue;
     if (!b.me) ai(b, dt);
     const prev = { x: b.x, y: b.y };
     stepBoat(b, dt); progress(b, dt, prev);
@@ -291,14 +298,14 @@ function sim(dt) {
   // petits contacts : on écarte les coques (sans pénalité)
   for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
     const a = boats[i], c = boats[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
-    if (d < 5 && d > 0) { const push = (5 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; c.x += dx / d * push; c.y += dy / d * push; if (a.me || c.me) { a.v *= 0.9; c.v *= 0.9; } }
+      if (d < 5 && d > 0 && !a.remote && !c.remote) { const push = (5 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; c.x += dx / d * push; c.y += dy / d * push; if (a.me || c.me) { a.v *= 0.9; c.v *= 0.9; } }
   }
   // la plage
-  for (const b of boats) { const q = sub(b, beach.p), side = q.x * beach.d.y - q.y * beach.d.x; if (side > -15) { b.v *= 0.9; b.x -= beach.d.y * 2; b.y += beach.d.x * 2; if (b.me) msg('Attention, la plage ! Repartez vers le large', 'bad'); } }
+  for (const b of boats) { if (b.remote) continue; const q = sub(b, beach.p), side = q.x * beach.d.y - q.y * beach.d.x; if (side > -15) { b.v *= 0.9; b.x -= beach.d.y * 2; b.y += beach.d.x * 2; if (b.me) msg('Attention, la plage ! Repartez vers le large', 'bad'); } }
   if (phase === 'race' && !me.done && !lastWarn && boats.filter(b => !b.me).every(b => b.done)) { lastWarn = true; msg('Tous vos concurrents sont arrivés : terminez votre parcours'); }
 }
 function finish() {
-  phase = 'end'; paused = true; horn(1);
+  phase = 'end'; paused = !online; horn(1); if (online) sendPos();
   const finished = boats.filter(b => b.done).sort((a, b) => a.ft - b.ft);
   const rest = boats.filter(b => !b.done).sort((a, b) => rankScore(b) - rankScore(a));
   const order = [...finished, ...rest], pos = order.indexOf(me) + 1;
@@ -415,8 +422,32 @@ $('sheet').oninput = () => { if (autoSheet) { autoSheet = false; $('bAuto').setA
 $('bFast').onclick = () => { fast = fast === 1 ? 2 : fast === 2 ? 4 : 1; $('bFast').textContent = '×' + fast; };
 $('bPause').onclick = () => { if (phase === 'end' || phase === 'brief') return; paused = !paused; $('bPause').textContent = paused ? 'Reprendre' : 'Pause'; };
 for (const c of document.querySelectorAll('[data-w]')) c.onclick = () => { TWS = +c.dataset.w; for (const x of document.querySelectorAll('[data-w]')) x.setAttribute('aria-pressed', x === c); };
+for (const c of document.querySelectorAll('[data-o]')) c.onclick = () => { online = c.dataset.o === '1'; for (const x of document.querySelectorAll('[data-o]')) x.setAttribute('aria-pressed', x === c); $('onRow').hidden = !online; $('lvlRow').hidden = online; $('bGo').textContent = online ? 'Rejoindre la salle' : 'Aller sur la ligne'; };
+// ---------- régate en ligne : Supabase Realtime (diffusion), un canal par salle ----------
+let online = false, lobby = false, room = '', myName = 'MANA', chan = null, sb = null, myId = Math.random().toString(36).slice(2, 10), joinedAt = Date.now(), hostId = null, bcT = 0;
+function sendPos() { if (!chan) return; chan.send({ type: 'broadcast', event: 'pos', payload: { id: myId, name: myName, x: me.x, y: me.y, hdg: me.hdg, boom: me.boom, twa: me.twa, leg: me.leg, done: me.done, ft: me.ft, startT: me.startT || 0, ocs: me.ocs } }); }
+function remote(id) { let b = boats.find(x => x.rid === id); if (!b) { b = makeBoat(100 + boats.length, '…', 0, 1, false); b.remote = true; b.rid = id; boats.push(b); } return b; }
+function joinRoom() {
+  try { sb = sb || supabase.createClient('https://vpsbykisjmbnemqzttuq.supabase.co', 'sb_publishable_KSStuUXxAuKntqSLkxaQOQ_5JAVf-qD'); } catch (e) { msg('Connexion au serveur impossible : régate contre l\u2019ordinateur seulement', 'bad'); return; }
+  chan = sb.channel('manasail-regate-' + room, { config: { broadcast: { self: false }, presence: { key: myId } } });
+  chan.on('broadcast', { event: 'pos' }, ({ payload: p }) => { if (p.id === myId) return; const b = remote(p.id); Object.assign(b, { name: p.name, x: p.x, y: p.y, hdg: p.hdg, boom: p.boom, twa: p.twa, leg: p.leg, done: p.done, ft: p.ft, startT: p.startT, ocs: p.ocs }); const lt = b.track[b.track.length - 1]; if (!lt || Math.hypot(lt.x - b.x, lt.y - b.y) > 8) { b.track.push({ x: b.x, y: b.y }); if (b.track.length > 120) b.track.shift(); } });
+  chan.on('broadcast', { event: 'start' }, ({ payload: p }) => startAt(p));
+  chan.on('presence', { event: 'sync' }, () => {
+    const st = chan.presenceState(), list = Object.values(st).map(a => a[0]).sort((a, b) => a.at - b.at);
+    hostId = list.length ? list[0].id : myId;
+    for (const b of boats.filter(x => x.remote)) if (!st[b.rid]) boats.splice(boats.indexOf(b), 1);
+    $('bStart').hidden = !(lobby && hostId === myId);
+    if (lobby) msg('Salle ' + room + ' : ' + list.length + ' marin' + (list.length > 1 ? 's' : '') + (hostId === myId ? '. Vous lancez le départ quand tout le monde est là.' : '. L\u2019hôte va lancer le départ.'));
+  });
+  chan.subscribe(async status => { if (status === 'SUBSCRIBED') { await chan.track({ id: myId, name: myName, at: joinedAt }); sendPos(); } });
+}
+function startAt(p) { TWS = p.tws; t = (Date.now() - p.at) / 1000; lobby = false; phase = 'pre'; signals = { 30: 0, 10: 0 }; $('bStart').hidden = true; horn(1); msg('Départ dans ' + Math.round(-t) + ' secondes !'); }
+$('bStart').onclick = () => { if (!chan) return; const p = { at: Date.now() + 60000, tws: TWS }; chan.send({ type: 'broadcast', event: 'start', payload: p }); startAt(p); };
 for (const c of document.querySelectorAll('[data-l]')) c.onclick = () => { level = +c.dataset.l; for (const x of document.querySelectorAll('[data-l]')) x.setAttribute('aria-pressed', x === c); };
-function go() { signals = { 30: 0, 10: 0 }; lastWarn = false; setup(); $('brief').hidden = true; $('end').hidden = true; paused = false; $('bPause').textContent = 'Pause'; horn(1); msg('Une minute avant le départ : placez-vous derrière la ligne'); }
+function go() {
+  if (online) { myName = ($('oName').value.trim() || 'MANA').toUpperCase().slice(0, 12); room = ($('oCode').value.trim() || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!room) { $('oCode').focus(); return; } }
+  signals = { 30: 0, 10: 0 }; lastWarn = false; setup();
+  if (online) { lobby = true; joinRoom(); $('brief').hidden = true; $('end').hidden = true; paused = false; $('bFast').hidden = true; $('bPause').hidden = true; return; } $('brief').hidden = true; $('end').hidden = true; paused = false; $('bPause').textContent = 'Pause'; horn(1); msg('Une minute avant le départ : placez-vous derrière la ligne'); }
 $('bGo').onclick = go; $('bAgain').onclick = go;
 $('bConf').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
 setup(); requestAnimationFrame(loop);
