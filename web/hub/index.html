@@ -191,7 +191,7 @@ const EX = [
   { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, href: 'feux.html', note: 'Au fanal bâbord : de nuit, de jour et dans la brume' },
   { id: 'hom-theorie', name: 'Homme à la mer : protocole', boats: '*', common: true, soon: true, note: 'Alerte, vigie, bouée, MOB, VHF' },
   { id: 'amarrage-pendille', name: 'Amarrage cul à quai à la pendille', boats: ['cata'], href: 'amarrage.html', note: 'Deux moteurs, vent, courant' },
-  { id: 'amarrage-longside', name: 'Amarrage long-side', boats: ['cata', 'roue', 'franche', 'horsbord'], soon: true },
+  ...[['roue', 'un moteur, effet de pas, propulseur d\u2019étrave'], ['franche', 'barre franche, effet de pas'], ['horsbord', 'hors-bord orientable']].map(([b, n]) => ({ id: 'longside-' + b, name: 'Accostage long-side au ponton d\u2019accueil', boats: [b], href: 'amarrage.html?mode=longside&boat=' + b, note: n })),
   { id: 'amarrage-nose', name: 'Amarrage nose first et à couple', boats: ['cata', 'roue'], soon: true },
   { id: 'mouillage', name: 'Mouillage sur ancre', boats: ['cata', 'roue', 'franche', 'horsbord'], soon: true },
   { id: 'coffre', name: 'Prise de coffre', boats: ['cata', 'roue', 'franche'], soon: true },
@@ -200,7 +200,7 @@ const EX = [
   { id: 'ris-franche', name: 'Prise de ris à la barre franche', boats: ['franche'], soon: true },
   { id: 'virement', name: 'Virement de bord et empannage', boats: ['roue', 'franche', 'cata'], soon: true },
   { id: 'hom-manoeuvre', name: 'Homme à la mer : manœuvre de récupération', boats: ['roue', 'franche', 'cata', 'horsbord'], soon: true },
-  { id: 'jetski-base', name: 'Prise en main et bande des 300 m', boats: ['jetski'], soon: true },
+  { id: 'jetski-base', name: 'Prise en main et bande des 300 m', boats: ['jetski'], href: 'jetski.html', note: 'Chenal à 5 nœuds, zone de baignade, slalom, retour à la cale' },
   { id: 'hb-accostage', name: 'Accostage et départ de quai', boats: ['horsbord'], soon: true },
 ];
 const exFor = id => EX.filter(e => e.boats === '*' || e.boats.includes(id));

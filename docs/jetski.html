@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ManaSail · Jet-ski : prise en main et bande des 300 m</title>
+<meta name="claude:search" content="Exercice de prise en main d'un jet-ski sur une plage : équipement (gilet, coupe-circuit), sortie par le chenal balisé à 5 nœuds dans la bande des 300 mètres, zone de baignade interdite, slalom entre des bouées, demi-tour, retour par le chenal et arrêt à la cale. Le jet se dirige au guidon : pas de gaz, pas de direction. Plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: le moniteur de la base nautique, cool mais ferme sur la sécurité.
+   IDEA: une plage d'été vue d'en haut, avec ses bouées jaunes et son chenal.
+   PICTURE: sable, baigneurs, ligne des 300 m, chenal balisé, slalom au large.
+   COLOUR and TYPE: mer turquoise, sable, jaune des bouées, magenta pour vous ; Barlow.
+   LAYOUT: plan d'eau plein écran, guidon à gauche, gâchette à droite. */
+:root{--ink:#10232c;--pink:#c2187a;--panel:#0f1c22e0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#59b8c6;font:16px/1.4 Barlow,system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}.top>*{pointer-events:auto}
+.pill{background:var(--panel);border-radius:12px;padding:6px 12px;display:grid;line-height:1.1}.pill span{font-size:12px;color:#9fc4cc;font-weight:600}.pill b{font:700 23px 'Barlow Condensed'}
+.top a,.top button{background:var(--panel);color:#fff;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 14px;min-height:44px;font-weight:600}
+.task{position:absolute;left:50%;transform:translateX(-50%);top:74px;background:var(--panel);border-radius:12px;padding:8px 14px;font-weight:600;max-width:min(560px,90%);text-align:center}
+.msg{position:absolute;left:50%;transform:translateX(-50%);top:130px;background:#0f1c22f0;border-radius:12px;padding:8px 16px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90%}
+.msg.on{opacity:1}.msg.bad{background:#a4261cf0}.msg.good{background:#1f7a46f0}
+.ctl{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}.ctl>*{pointer-events:auto}
+.bars{display:flex;gap:8px}.bars button{width:84px;height:84px;border-radius:18px;background:var(--panel);color:#fff;font:700 30px Barlow}.bars button.on{background:var(--pink)}
+.gas{background:var(--panel);border-radius:18px;padding:10px;display:grid;gap:6px;justify-items:center;width:120px}
+.gas span{font-size:12px;color:#9fc4cc;font-weight:600}.gas input{writing-mode:vertical-lr;direction:rtl;width:48px;height:150px;accent-color:#c2187a}
+.gas b{font:700 18px 'Barlow Condensed'}.gas button{background:#33464e;color:#fff;font-weight:700;width:100%}.gas button.on{background:#d1392b}
+.ov{position:absolute;inset:0;background:#0a1418b3;display:grid;place-items:center;padding:14px;z-index:5}.ov[hidden]{display:none}
+.card{background:#fbfaf6;color:var(--ink);border-radius:20px;padding:22px;max-width:700px;width:100%;max-height:92vh;overflow:auto}
+.card h2{margin:0 0 6px;font:700 32px/1.05 'Barlow Condensed'}.card p{margin:0 0 10px;color:#3d5560}.card ol,.card ul{margin:6px 0 12px;padding-left:20px}.card li{margin:4px 0}
+.check{display:flex;gap:10px;align-items:center;padding:8px 0;font-weight:600}.check input{width:24px;height:24px;accent-color:#c2187a}
+.go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:#fff;font-weight:700;min-height:52px;padding:0 22px}.ghost{background:#eef3f4;color:var(--ink);font-weight:600;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 16px}
+.events{list-style:none;padding:0}.events li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8ea;padding:5px 0}.neg{color:#b02b1f}.pos{color:#1f7a46}
+.big{font:700 60px/1 'Barlow Condensed'}.stars{font-size:36px;color:#d99a12;letter-spacing:4px}
+@media (max-width:640px){.bars button{width:66px;height:66px}.gas input{height:110px}.pill b{font-size:19px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <a href="index.html">← Port</a>
+  <div class="pill"><span>Vitesse</span><b id="iSpd">0 nd</b></div>
+  <div class="pill"><span>Zone</span><b id="iZone">Plage</b></div>
+  <div class="pill"><span>Score</span><b id="iScore">100</b></div>
+</div>
+<div class="task" id="task"></div>
+<div class="msg" id="msg"></div>
+<div class="ctl">
+  <div class="bars"><button id="bL" aria-label="Guidon à gauche">◀</button><button id="bR" aria-label="Guidon à droite">▶</button></div>
+  <div class="gas"><span>Gâchette</span><input type="range" id="gas" min="0" max="100" value="0" aria-label="Gâchette des gaz"><b id="gasO">0 %</b><button id="bRev">Marche AR</button></div>
+</div>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Jet-ski : prise en main et bande des 300 m</h2>
+    <p>Un jet se dirige avec le jet d'eau orienté par le guidon : <b>pas de gaz, pas de direction</b>. Pour tourner, il faut accélérer un peu.</p>
+    <ol>
+      <li>Sortez par le <b>chenal balisé</b> (bouées jaunes), à <b>5 nœuds au plus</b> : c'est la règle dans la bande des 300 m.</li>
+      <li>Jamais dans la <b>zone de baignade</b>.</li>
+      <li>Au-delà de la ligne des 300 m, faites le <b>slalom</b> : laissez les bouées alternativement à gauche et à droite, en commençant par la gauche.</li>
+      <li>Contournez la bouée de demi-tour, revenez par le chenal à 5 nœuds, et arrivez à la cale au ralenti, gâchette relâchée (au ralenti, le jet avance encore un peu).</li>
+    </ol>
+    <b>Avant de partir</b>
+    <label class="check"><input type="checkbox" id="c1">Gilet de sauvetage porté et fermé</label>
+    <label class="check"><input type="checkbox" id="c2">Coupe-circuit attaché au poignet ou au gilet</label>
+    <label class="check"><input type="checkbox" id="c3">Carburant et zone de navigation vérifiés</label>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Démarrer</button></div>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="eTitle">Retour à la cale</h2>
+    <div class="stars" id="eStars"></div><div class="big" id="eScore"></div>
+    <ul class="events" id="eEv"></ul>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bAgain">Recommencer</button></div>
+  </div>
+</div>
+<script src="sim.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const S = Sim, KN = S.KN, D = Math.PI / 180;
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+// plage au sud (y < 0 = sable), large au nord
+const BAND = 300, CH = 22, SWIM = { x0: -230, x1: -60, y1: 200 };
+const SLALOM = [0, 1, 2, 3].map(i => ({ x: 0, y: 380 + i * 70 }));
+const TURN = { x: 0, y: 690 }, RAMP = { x: 0, y: 6 };
+const SWIMMERS = Array.from({ length: 22 }, (_, i) => ({ x: SWIM.x0 + 15 + ((i * 53) % (SWIM.x1 - SWIM.x0 - 30)), y: 12 + ((i * 37) % (SWIM.y1 - 30)), p: i }));
+const env = { wind: S.windVector(240, 8), current: S.currentVector(90, 0), gusts: 0.2 };
+let b, ctrl, t, step, score, ev, cool, paused = true, steer = 0, rev = false, prep, inSwim = false, slalomI, msgT, done;
+function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 2600); }
+function add(txt, pts) { ev.push({ txt, pts }); score = Math.max(0, score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
+function once(k, cd, fn) { if ((cool[k] ?? -1e9) + cd <= t) { cool[k] = t; fn(); } }
+const TASK = { 1: 'Sortez par le chenal (bouées jaunes) à 5 nœuds au plus.', 2: 'Slalom : première bouée à laisser à gauche, puis alternez.', 3: 'Contournez la bouée de demi-tour.', 4: 'Revenez par le chenal à 5 nœuds au plus.', 5: 'Arrivez à la cale au ralenti, gâchette relâchée.' };
+function reset() {
+  b = S.makeBoat(S.JETSKI, { x: RAMP.x, y: RAMP.y + 4, headingDeg: 0, loaded: true });
+  ctrl = { throttle: [0], rudder: 0 }; t = 0; step = 1; score = 100; ev = []; cool = {}; inSwim = false; slalomI = 0; done = false;
+  prep = ['c1', 'c2', 'c3'].map(id => $(id).checked);
+  if (!prep[0]) add('Gilet non porté : obligatoire à bord d\u2019un jet', -15);
+  if (!prep[1]) add('Coupe-circuit non attaché : en cas de chute, le jet repart seul', -15);
+  if (!prep[2]) add('Carburant et zone non vérifiés', -5);
+  $('gas').value = 0; $('task').textContent = TASK[1];
+}
+function sim(dt) {
+  t += dt;
+  const g = $('gas').value / 100; ctrl.throttle[0] = rev ? -0.6 : 0.06 + 0.94 * Math.pow(g, 2.2); // ralenti : le jet avance déjà un peu
+  ctrl.rudder += (steer - ctrl.rudder) * Math.min(1, dt * 6);
+  S.step(b, ctrl, env, t, dt);
+  if (b.y < 0) { b.y = 0; b.u *= 0.3; b.v *= 0.3; if (step < 5) once('beach', 4, () => add('Échouage sur la plage', -5)); }
+  const sp = Math.hypot(S.groundVelocity(b, env).x, S.groundVelocity(b, env).y) / KN;
+  const inBand = b.y < BAND, inCh = Math.abs(b.x) < CH && inBand;
+  const swim = b.x > SWIM.x0 && b.x < SWIM.x1 && b.y < SWIM.y1;
+  if (swim && !inSwim) add('Dans la zone de baignade : interdit, danger pour les baigneurs', -20);
+  inSwim = swim;
+  if (inBand && sp > 5.5) once('v5', 6, () => add('Plus de 5 nœuds dans la bande des 300 m', -5));
+  if (inBand && !inCh && !swim && b.y > 20) once('hors', 20, () => add('Hors du chenal dans la bande des 300 m', -3));
+  // déroulé
+  if (step === 1 && b.y > BAND) { step = 2; msg('Au large : place au slalom', 'good'); }
+  if (step === 2) {
+    const bu = SLALOM[slalomI];
+    if (b.y > bu.y) {
+      const wantRight = slalomI % 2 === 0; // bouée laissée à gauche = on passe à droite de la bouée
+      const ok = (wantRight ? b.x > bu.x : b.x < bu.x) && Math.abs(b.x - bu.x) < 45;
+      if (ok) msg('Bouée ' + (slalomI + 1) + ' : bien passée', 'good'); else add('Bouée ' + (slalomI + 1) + ' du slalom mal passée', -5);
+      slalomI++; if (slalomI >= SLALOM.length) step = 3;
+    }
+  }
+  if (step === 3 && b.y > TURN.y && Math.abs(b.x - TURN.x) < 60) step = 31;
+  if (step === 31 && b.y < TURN.y - 10) { step = 4; msg('Demi-tour fait : retour par le chenal', 'good'); }
+  if (step === 4 && b.y < BAND - 10) { if (!inCh) add('Retour dans la bande des 300 m hors du chenal', -5); step = 5; }
+  if (step === 5 && Math.hypot(b.x - RAMP.x, b.y - RAMP.y) < 12) { if (sp > 4) add('Arrivée trop rapide à la cale : au ralenti, sans gaz', -5); finish(); }
+  $('task').textContent = TASK[step === 31 ? 3 : step];
+  $('iSpd').textContent = fmt(sp, 0) + ' nd'; $('iSpd').style.color = inBand && sp > 5.5 ? '#ff6b5a' : '#fff';
+  $('iZone').textContent = swim ? 'Baignade !' : inCh ? 'Chenal' : inBand ? 'Bande des 300 m' : 'Large';
+  $('iScore').textContent = score; $('gasO').textContent = Math.round(g * 100) + ' %';
+}
+function finish() {
+  done = true; paused = true;
+  const st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['jetski-base'] || {}; if (!o.best || score > o.best) p['jetski-base'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('eTitle').textContent = st >= 2 ? 'Propre, bienvenue à la cale !' : 'Retour à la cale';
+  $('eStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('eScore').textContent = score;
+  $('eEv').innerHTML = (ev.length ? ev : [{ txt: 'Aucune faute', pts: 0 }]).map(e => '<li><span>' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
+  $('end').hidden = false;
+}
+// ---------- dessin ----------
+let W, H, dpr;
+function resize() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
+addEventListener('resize', resize); resize();
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sp = Math.hypot(b.u, b.v) / KN, z = Math.max(1.1, Math.min(3.2, Math.min(W, H) / 300 * (1.6 - Math.min(1, sp / 30)))) ;
+  const T = (x, y) => [W / 2 + (x - b.x) * z, H * 0.58 - (y - b.y) * z];
+  cx.fillStyle = '#59b8c6'; cx.fillRect(0, 0, W, H);
+  // eau plus claire près du bord
+  { const [, y0] = T(0, 0), [, y1] = T(0, 120); const g = cx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#9fdde3'); g.addColorStop(1, 'rgba(89,184,198,0)'); cx.fillStyle = g; cx.fillRect(0, y1, W, y0 - y1); }
+  // sable
+  { const [, y0] = T(0, 0); cx.fillStyle = '#efdcae'; cx.fillRect(0, y0, W, H - y0); }
+  // zone de baignade
+  { const [x0, y0] = T(SWIM.x0, SWIM.y1), [x1, y1] = T(SWIM.x1, 0); cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(x0, y0, x1 - x0, y1 - y0); cx.strokeStyle = '#ffd200'; cx.setLineDash([4, 6]); cx.strokeRect(x0, y0, x1 - x0, y1 - y0); cx.setLineDash([]); cx.fillStyle = '#10232c'; cx.font = '700 13px Barlow'; cx.textAlign = 'center'; cx.fillText('ZONE DE BAIGNADE', (x0 + x1) / 2, y0 + 16); }
+  for (const s of SWIMMERS) { const [x, y] = T(s.x + Math.sin(t / 2 + s.p) * 2, s.y); cx.fillStyle = '#f2c9a0'; cx.beginPath(); cx.arc(x, y, Math.max(2, z * 0.8), 0, 7); cx.fill(); }
+  // ligne des 300 m
+  for (let x = -600; x <= 600; x += 50) { if (Math.abs(x) < CH) continue; const [px, py] = T(x, BAND); cx.fillStyle = '#ffd200'; cx.beginPath(); cx.arc(px, py, Math.max(3, z * 1.2), 0, 7); cx.fill(); }
+  { const [px, py] = T(CH + 120, BAND + 8); cx.fillStyle = '#10232c'; cx.font = '600 12px Barlow'; cx.textAlign = 'left'; cx.fillText('limite des 300 m · 5 nœuds en dedans', px, py); }
+  // chenal
+  for (let y = 15; y <= BAND; y += 30) for (const sx of [-CH, CH]) { const [px, py] = T(sx, y); cx.fillStyle = '#ffd200'; cx.strokeStyle = '#9a7a00'; cx.lineWidth = 1; cx.beginPath(); cx.arc(px, py, Math.max(3, z * 1.3), 0, 7); cx.fill(); cx.stroke(); }
+  { const [px, py] = T(CH + 6, 150); cx.fillStyle = '#10232c'; cx.font = '600 12px Barlow'; cx.fillText('chenal', px, py); }
+  // slalom et demi-tour
+  SLALOM.forEach((bu, i) => { const [px, py] = T(bu.x, bu.y), hot = step === 2 && i === slalomI; cx.fillStyle = '#ff7a00'; cx.strokeStyle = hot ? '#fff' : '#7a3a00'; cx.lineWidth = hot ? 3 : 1.5; cx.beginPath(); cx.arc(px, py, Math.max(4, z * 1.8), 0, 7); cx.fill(); cx.stroke(); cx.fillStyle = '#fff'; cx.font = '700 12px Barlow'; cx.textAlign = 'center'; cx.fillText((i % 2 ? 'à droite' : 'à gauche'), px, py - 12); });
+  { const [px, py] = T(TURN.x, TURN.y); cx.fillStyle = '#c2187a'; cx.beginPath(); cx.arc(px, py, Math.max(4, z * 2), 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.font = '700 12px Barlow'; cx.textAlign = 'center'; cx.fillText('demi-tour', px, py - 12); }
+  { const [px, py] = T(RAMP.x, RAMP.y); cx.fillStyle = '#8f7f60'; cx.fillRect(px - 6 * z, py - 2, 12 * z, 10 * z); cx.fillStyle = '#10232c'; cx.font = '600 12px Barlow'; cx.fillText('cale', px, py + 10 * z + 12); }
+  // jet-ski
+  { const [x, y] = T(b.x, b.y); cx.save(); cx.translate(x, y); cx.rotate(b.psi); const L = Math.max(24, 3.3 * z), Bw = Math.max(9, 1.2 * z);
+    cx.fillStyle = '#f5c400'; cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -L / 2); cx.bezierCurveTo(Bw * 0.7, -L * 0.2, Bw / 2, L * 0.3, Bw * 0.4, L / 2); cx.lineTo(-Bw * 0.4, L / 2); cx.bezierCurveTo(-Bw / 2, L * 0.3, -Bw * 0.7, -L * 0.2, 0, -L / 2); cx.fill(); cx.stroke();
+    cx.fillStyle = '#20313a'; cx.fillRect(-Bw * 0.2, -L * 0.05, Bw * 0.4, L * 0.4);
+    if (b.thrust[0] > 50) { cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, L / 2); cx.lineTo(Math.sin(ctrl.rudder * 25 * D) * L * 0.8, L / 2 + L * 0.9); cx.stroke(); }
+    cx.restore(); }
+}
+let last = 0;
+function loop(ts) { const real = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; if (!paused && !done) { let l = real; while (l > 0) { const dt = Math.min(0.02, l); l -= dt; sim(dt); } } if (b) draw(); requestAnimationFrame(loop); }
+// ---------- commandes ----------
+const hold = (el, on, off) => { el.addEventListener('pointerdown', e => { e.preventDefault(); on(); el.classList.add('on'); }); const o = () => { off(); el.classList.remove('on'); }; el.addEventListener('pointerup', o); el.addEventListener('pointercancel', o); el.addEventListener('pointerleave', o); };
+hold($('bL'), () => steer = -1, () => { if (steer < 0) steer = 0; });
+hold($('bR'), () => steer = 1, () => { if (steer > 0) steer = 0; });
+hold($('bRev'), () => rev = true, () => rev = false);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === 'ArrowUp') $('gas').value = Math.min(100, +$('gas').value + 10); if (e.key === 'ArrowDown') $('gas').value = Math.max(0, +$('gas').value - 10); });
+addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
+$('bGo').onclick = () => { reset(); $('brief').hidden = true; paused = false; };
+$('bAgain').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
+reset(); requestAnimationFrame(loop);
+window.__jet = { get ev() { return ev; }, set steer(v) { steer = v; }, get b() { return b; }, get step() { return step; }, get score() { return score; }, sim, finish };
+}
+</script>
+</body>
+</html>

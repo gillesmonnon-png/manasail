@@ -62,8 +62,8 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
 .guide{background:#fff6dc;border:1px solid #ecd9a0;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
 .guide b{display:block;color:#7a5a00;margin-bottom:2px}
 .task{cursor:pointer;transition:max-width .25s,opacity .25s}.task.min{max-width:120px;opacity:.85}.task.min #taskTxt{display:none}.task i{font-style:normal}
-.mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}.mode button{min-height:64px;border-radius:12px;border:1px solid #cfdde2;background:#f4f8f9;color:#10232c;text-align:left;padding:8px 12px;font-weight:700;line-height:1.25}.mode button small{display:block;font-weight:500;color:#4c6470;font-size:13px}.mode button:disabled{opacity:.45;cursor:default}.mode button[aria-pressed=true]{border-color:#c2187a;box-shadow:inset 0 0 0 2px #c2187a;background:#fff}
-@media (max-width:640px){.mode{grid-template-columns:1fr}}
+.mode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 14px}.mode button{min-height:64px;border-radius:12px;border:1px solid #cfdde2;background:#f4f8f9;color:#10232c;text-align:left;padding:8px 12px;font-weight:700;line-height:1.25}.mode button small{display:block;font-weight:500;color:#4c6470;font-size:13px}.mode button:disabled{opacity:.45;cursor:default}.mode button[aria-pressed=true]{border-color:#c2187a;box-shadow:inset 0 0 0 2px #c2187a;background:#fff}
+@media (max-width:900px){.mode{grid-template-columns:1fr 1fr}}
 .task b{display:block;font:600 12px Barlow;color:#8fb3bf;letter-spacing:.02em;margin-bottom:2px}
 </style>
 <div class="app">
@@ -212,7 +212,7 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
 <div class="ov" id="brief">
   <div class="card">
     <h2>Amarrage cul à quai, à la pendille</h2>
-    <div class="mode" id="modeSel"><button data-mode="full">Exercice noté complet<small>Appel VHF, entrée au port, amarrage à la pendille</small></button><button data-mode="vhf">Appel à la capitainerie<small>VHF seule, noté, 2 minutes</small></button><button data-mode="libre">Navigation libre<small>Sans points ni mission, conditions au choix</small></button></div>
+    <div class="mode" id="modeSel"><button data-mode="full">Exercice noté complet<small>Appel VHF, entrée au port, amarrage à la pendille</small></button><button data-mode="vhf">Appel à la capitainerie<small>VHF seule, noté, 2 minutes</small></button><button data-mode="longside">Accostage long-side<small>Le long du quai, au ponton d'accueil, noté</small></button><button data-mode="libre">Navigation libre<small>Sans points ni mission, conditions au choix</small></button></div>
     <p class="lead">Rentrez votre catamaran de 42 pieds en marche arrière dans la place libre, tenez-le pendant que l'équipage passe les amarres arrière, puis reprenez la pendille à l'avant. Deux moteurs, une barre, et le vent qui ne vous aide pas.</p>
     <div class="grid2">
       <div>
