@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ManaSail · Croisière Hyères – Porquerolles – Port-Cros</title>
+<meta name="claude:search" content="Scénario de croisière en voilier de 38 pieds dans les îles d'Hyères : départ du port d'Hyères, mouillage à l'ancre dans le sable de l'anse du Bon Renaud à Porquerolles en évitant la posidonie, puis traversée vers Port-Cros avec un grain orageux à gérer (réduire la voilure, gilets, panneaux, moteur, VHF, s'écarter de la côte) et prise d'une bouée réservée dans la zone de mouillage de Bagaud. Sauvegarde et reprise, accélération du temps. Plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un chef de bord expérimenté à côté de vous : calme, précis, jamais alarmiste.
+   IDEA: la carte marine des îles d'Hyères posée sur la table à cartes, où votre bateau avance.
+   PICTURE: terre ocre, mer blanche bleutée qui fonce avec la profondeur, herbiers en vert, bouées, et le grain qui arrive comme une tache sombre.
+   COLOUR and TYPE: couleurs de carte marine, magenta pour votre route ; Barlow et Barlow Condensed.
+   LAYOUT: la carte plein écran, instruments en haut, le bord (voiles, moteur, pilote, actions) à droite, la barre sous le pouce gauche. */
+:root{--ink:#10232c;--pink:#c2187a;--panel:#0f1c22e8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfeef3;font:16px/1.4 Barlow,system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 12px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:8px;right:318px;top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{background:var(--panel);border-radius:10px;padding:5px 10px;display:grid;line-height:1.1}
+.pill span{font-size:11.5px;color:#9fc4cc;font-weight:600}.pill b{font:700 21px 'Barlow Condensed'}
+.top button{background:var(--panel);color:#fff;font-weight:600}
+.top button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.side{position:absolute;right:8px;top:8px;bottom:8px;width:302px;background:var(--panel);border-radius:14px;padding:10px;overflow:auto;display:grid;gap:10px;align-content:start}
+.side h3{margin:0;font:600 12.5px Barlow;color:#9fc4cc;letter-spacing:.02em}
+.grp{display:grid;gap:6px}
+.seg{display:flex;gap:4px}.seg button{flex:1;background:#22343c;color:#fff;font-weight:600;padding:0 4px;font-size:14.5px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.row{display:flex;gap:6px;align-items:center}.row label{font-size:14px;flex:0 0 72px}.row input{flex:1;accent-color:#c2187a;min-height:36px}.row output{flex:0 0 44px;text-align:right;font:700 16px 'Barlow Condensed'}
+.act{background:#22343c;color:#fff;text-align:left;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px}
+.act.ready{background:var(--pink)}.act.done{background:#1f6b40}
+.mission{background:#fff;color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14.5px}
+.mission b{display:block;font:700 16px 'Barlow Condensed';color:var(--pink)}
+.score{display:flex;justify-content:space-between;font-size:14px;color:#cfe0e6}.score b{font:700 20px 'Barlow Condensed';color:#fff}
+.helm{position:absolute;left:10px;bottom:10px;display:flex;gap:8px}
+.helm button{width:78px;height:78px;border-radius:16px;background:var(--panel);color:#fff;font:700 28px Barlow}
+.helm button.on{background:var(--pink)}
+.zoom{position:absolute;left:10px;bottom:98px;display:grid;gap:6px}
+.zoom button{width:48px;background:var(--panel);color:#fff;font:700 22px Barlow}
+.msg{position:absolute;left:calc(50% - 155px);top:70px;transform:translateX(-50%);background:#0f1c22f0;border-radius:12px;padding:8px 16px;font-weight:600;font-size:16.5px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:min(560px,60vw)}
+.msg.on{opacity:1}.msg.bad{background:#a4261cf0}.msg.good{background:#1f7a46f0}
+.vhf{position:absolute;left:10px;top:76px;max-width:min(430px,calc(100% - 340px));background:#0f1c22f2;border:2px solid #ffcf3a;border-radius:12px;padding:10px 12px;font:14.5px/1.45 ui-monospace,Menlo,monospace;color:#d8f3e8}
+.vhf b{color:#ffcf3a;font-family:Barlow}.vhf button{margin-top:8px;background:#ffcf3a;color:#10232c;font-weight:700}
+.ov{position:absolute;inset:0;background:#0a1418b3;display:grid;place-items:center;padding:14px;z-index:5}
+.ov[hidden]{display:none}
+.card{background:#fbfaf6;color:var(--ink);border-radius:20px;padding:22px;max-width:760px;width:100%;max-height:92vh;overflow:auto}
+.card h2{margin:0 0 6px;font:700 32px/1.05 'Barlow Condensed'}
+.card p{margin:0 0 10px;color:#3d5560}.card ol,.card ul{margin:6px 0 12px;padding-left:20px}.card li{margin:4px 0}
+.go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:#fff;font-weight:700;min-height:52px;padding:0 22px}
+.ghost{background:#eef3f4;color:var(--ink);font-weight:600;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;border-radius:10px;padding:0 16px}
+.opts{display:grid;gap:8px;margin-top:8px}.opts button{background:#eef3f4;color:var(--ink);text-align:left;font-weight:600;min-height:50px;border:1px solid #cfdde2}
+.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;vertical-align:middle}
+.events li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8ea;padding:5px 0}.events .neg{color:#b02b1f}.events .pos{color:#1f7a46}
+.warn{font-size:13px;color:#6b5a44;background:#f6efe0;border-radius:10px;padding:8px 10px}
+@media (max-width:820px){.side{top:auto;height:44vh;width:auto;left:8px}.top{right:8px}.msg{left:50%}.helm{bottom:calc(44vh + 16px)}.zoom{bottom:calc(44vh + 104px)}.vhf{max-width:calc(100% - 20px)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <button id="bQuit">← Sauver et quitter</button>
+  <div class="pill"><span>Heure</span><b id="iClock">10:00</b></div>
+  <div class="pill"><span>Vitesse</span><b id="iSog">0,0 nd</b></div>
+  <div class="pill"><span>Cap</span><b id="iHdg">000°</b></div>
+  <div class="pill"><span>Vent</span><b id="iWind">–</b></div>
+  <div class="pill"><span>Gîte</span><b id="iHeel">0°</b></div>
+  <div class="pill"><span>Fond</span><b id="iDepth">–</b></div>
+  <button id="bTime">×1</button>
+</div>
+<div class="msg" id="msg"></div>
+<div class="vhf" id="vhf" hidden></div>
+<aside class="side" aria-label="Le bord">
+  <div class="mission" id="mission"><b>Étape</b><span></span></div>
+  <div class="score"><span>Score</span><b id="iScore">100</b></div>
+  <div class="grp"><h3>Grand-voile</h3><div class="seg" id="gMain"><button data-m="-1">Affalée</button><button data-m="0">Haute</button><button data-m="1">1 ris</button><button data-m="2">2 ris</button></div></div>
+  <div class="grp"><h3>Génois (enrouleur)</h3><div class="row"><label for="gen">Déroulé</label><input type="range" id="gen" min="0" max="100" step="10"><output id="genO"></output></div></div>
+  <div class="grp"><h3>Moteur</h3><div class="seg"><button id="eng" aria-pressed="false">Démarrer</button></div><div class="row"><label for="thr">Gaz</label><input type="range" id="thr" min="-30" max="100" step="5" value="0"><output id="thrO">0</output></div></div>
+  <div class="grp"><h3>Pilote automatique</h3><div class="seg"><button id="apM">−10°</button><button id="ap" aria-pressed="false">Pilote</button><button id="apP">+10°</button></div></div>
+  <div class="grp" id="actions"><h3>Manœuvres</h3></div>
+</aside>
+<div class="zoom"><button id="zIn" aria-label="Zoomer">+</button><button id="zOut" aria-label="Dézoomer">−</button></div>
+<div class="helm"><button id="bL" aria-label="Barre à bâbord">◀</button><button id="bR" aria-label="Barre à tribord">▶</button></div>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Croisière Hyères – Porquerolles – Port-Cros <span class="paid">Capt'n</span></h2>
+    <p>Voilier de 38 pieds, deux équipiers. Une journée dans les îles d'Hyères, de 10 h au soir.</p>
+    <ol>
+      <li><b>Sortie du port d'Hyères</b> : 5 nœuds maximum à moins de 300 m de la côte.</li>
+      <li><b>Anse du Bon Renaud</b>, côte nord de Porquerolles : mouillez l'ancre dans le <b>sable</b> (taches claires), pas dans la posidonie (vert). Voiles rangées, au moteur, face au vent, à moins d'un nœud. Puis pause déjeuner.</li>
+      <li><b>Traversée vers Port-Cros</b> : la météo annonce des grains orageux l'après-midi. Écoutez la VHF et préparez le bord.</li>
+      <li><b>Zone de mouillage de Bagaud</b> (parc national) : ancre interdite. Prenez la bouée réservée <b>B 23</b>, face au vent, en arrivant presque arrêté.</li>
+    </ol>
+    <p>Vous pouvez accélérer le temps en mer (×4 à ×30) et <b>sauver pour reprendre plus tard</b> à tout moment.</p>
+    <p class="warn">Carte simplifiée pour l'exercice : ne l'utilisez pas pour naviguer. Les règles du parc national sont celles de la saison (bouées du 15 avril au 15 octobre).</p>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="ghost" id="bNew" hidden>Recommencer à zéro</button><button class="primary" id="bGo">Larguer les amarres</button></div>
+  </div>
+</div>
+<div class="ov" id="dlg" hidden><div class="card" id="dlgBody"></div></div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="eTitle">Amarré à Port-Cros</h2>
+    <p id="eSub"></p>
+    <ul class="events" id="eEv" style="list-style:none;padding:0"></ul>
+    <ul id="eTips"></ul>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bAgain">Refaire la croisière</button></div>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const D = Math.PI / 180, KN = 0.5144, SAVE = 'manasail.scn.hyeres', EXID = 'croisiere-hyeres';
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const norm = a => ((a % 360) + 540) % 360 - 180;
+// ---------- carte simplifiée (lon, lat) → mètres ----------
+const LAT0 = 43.03, LON0 = 6.25, KX = Math.cos(LAT0 * D) * 111320, KY = 110574;
+const M = ([lon, lat]) => ({ x: (lon - LON0) * KX, y: (lat - LAT0) * KY });
+const LAND = {
+  continent: [[5.9, 43.25], [5.9, 43.06], [6.07, 43.04], [6.09, 43.031], [6.12, 43.028], [6.155, 43.025], [6.152, 43.04], [6.156, 43.06], [6.158, 43.075], [6.163, 43.083], [6.18, 43.1], [6.21, 43.113], [6.25, 43.108], [6.29, 43.1], [6.33, 43.09], [6.36, 43.08], [6.4, 43.1], [6.47, 43.13], [6.5, 43.25]],
+  porquerolles: [[6.155, 42.995], [6.165, 43.003], [6.18, 43.004], [6.186, 43.0015], [6.192, 43.0018], [6.198, 43.002], [6.202, 42.9995], [6.215, 43.003], [6.23, 43.002], [6.245, 42.995], [6.25, 42.99], [6.24, 42.984], [6.22, 42.981], [6.19, 42.983], [6.17, 42.987]],
+  portcros: [[6.383, 43.012], [6.39, 43.017], [6.405, 43.021], [6.42, 43.016], [6.43, 43.003], [6.42, 42.99], [6.4, 42.987], [6.385, 42.994], [6.378, 43.002], [6.38, 43.008]],
+  bagaud: [[6.345, 43.016], [6.353, 43.02], [6.36, 43.017], [6.358, 43.01], [6.348, 43.009]],
+  levant: [[6.44, 43.03], [6.47, 43.045], [6.5, 43.055], [6.525, 43.045], [6.49, 43.03], [6.46, 43.02]],
+};
+const POLY = Object.fromEntries(Object.entries(LAND).map(([k, v]) => [k, v.map(M)]));
+const NAMES = [['HYÈRES', 6.19, 43.095], ['Presqu\u2019île de Giens', 6.1, 43.045], ['PORQUEROLLES', 6.21, 42.99], ['PORT-CROS', 6.4, 43.003], ['Bagaud', 6.352, 43.023], ['Île du Levant', 6.48, 43.038], ['Rade d\u2019Hyères', 6.25, 43.06], ['Passe de Porquerolles', 6.29, 43.015]];
+const P = {
+  start: M([6.172, 43.075]), portH: M([6.162, 43.079]),
+  bonRenaud: M([6.188, 43.0058]), sand: M([6.1885, 43.0055]),
+  zmel: M([6.369, 43.0105]), b23: M([6.37, 43.0098]),
+  portPC: M([6.381, 43.0105]),
+};
+const BUOYS = []; { for (let i = 0; i < 14; i++) { const a = i * 0.9 + 0.3, r = 110 + (i % 3) * 60; BUOYS.push({ x: P.zmel.x + Math.cos(a) * r, y: P.zmel.y + Math.sin(a) * r, n: 'B ' + (10 + i), occ: i % 3 !== 1 }); } BUOYS.push({ ...P.b23, n: 'B 23', occ: false, mine: true }); }
+// herbiers de posidonie autour de l'anse ; la tache de sable est le bon endroit
+const POSI = [{ c: M([6.186, 43.0062]), r: 260 }, { c: M([6.192, 43.0066]), r: 230 }, { c: M([6.18, 43.0075]), r: 260 }];
+const SAND_R = 85;
+function inPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); }
+function landDist(p) { let m = 1e9; for (const poly of Object.values(POLY)) { if (inPoly(p, poly)) return -1; for (let i = 0; i < poly.length; i++) m = Math.min(m, segDist(p, poly[i], poly[(i + 1) % poly.length])); } return m; }
+const depthAt = p => { const d = landDist(p); return d < 0 ? 0 : Math.min(60, 0.6 + d * 0.016); };
+// ---------- état ----------
+const SAIL = { main: [30, 21.6, 16.5], gen: 33 };
+let S, paused = true, speed = 1, steer = 0, zoom = 0.16, lastT = 0, msgT;
+function fresh() {
+  return { t: 0, clock: 10 * 3600, x: P.start.x, y: P.start.y, hdg: 150, v: 0, heel: 0, main: -1, gen: 0, eng: true, thr: 0, ap: false, apH: 150,
+    step: 1, score: 100, ev: [], anchored: false, chain: 0, lunch: false, moored: false, grain: 0, grainT: 0, prep: {}, cool: {}, track: [], done: false };
+}
+let started = false;
+function save() { if (!started || !S || S.done) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...S, track: S.track.slice(-300) })); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } }
+function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 3200); }
+function ev(txt, pts) { S.ev.push({ txt, pts, c: S.clock }); S.score = Math.max(0, S.score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
+function once(key, cd, fn) { if ((S.cool[key] || -1e9) + cd <= S.t) { S.cool[key] = S.t; fn(); } }
+// ---------- vent : ouest le matin, grain de nord-ouest l'après-midi ----------
+function wind() {
+  let dir = 268 + 8 * Math.sin(S.t / 600), spd = (S.clock < 13 * 3600 ? 11 : 14) + 2 * Math.sin(S.t / 140);
+  if (S.grain === 2) { const k = Math.min(1, S.grainT / 25); dir = 268 + 52 * k; spd = spd + (34 - spd) * k + 3 * Math.sin(S.t * 1.3); }
+  else if (S.grain === 3) { const k = Math.min(1, S.grainT / 300); dir = 320 - 30 * k; spd = 20 - 7 * k + 1.5 * Math.sin(S.t / 30); }
+  return { dir: (dir + 360) % 360, spd };
+}
+const area = () => (S.main >= 0 ? SAIL.main[S.main] : 0) + SAIL.gen * S.gen / 100;
+function polar(twa, tws) {
+  const a = Math.abs(twa); if (a < 32) return 0;
+  const pts = [[32, 0], [42, 5.4], [60, 6.5], [90, 7.1], [120, 7], [150, 6], [180, 5]];
+  let v = 0; for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) { const [a0, v0] = pts[i - 1], [a1, v1] = pts[i]; v = v0 + (v1 - v0) * (a - a0) / (a1 - a0); break; }
+  return v * Math.min(1.25, Math.pow(Math.max(tws, 0.5) / 12, 0.5));
+}
+// ---------- physique ----------
+function step(dt) {
+  S.t += dt; S.clock += dt;
+  const w = wind(), twa = norm(w.dir - S.hdg);
+  if (S.anchored || S.moored) {
+    // à l'évitage : le bateau se place face au vent
+    S.hdg += norm(w.dir - S.hdg) * Math.min(1, dt * 0.2); S.v = 0; S.heel = 0; return;
+  }
+  // vent apparent et gîte
+  const vs = S.v / KN, awx = w.spd * Math.cos(twa * D) + vs, awy = w.spd * Math.sin(twa * D), aws = Math.hypot(awx, awy), awa = Math.atan2(awy, awx) / D;
+  const A = area(), ar = A / 63, aA = Math.abs(awa);
+  const raw = A > 0 && Math.abs(twa) > 30 ? 0.06 * aws * aws * ar * Math.sin(Math.min(90, aA) * D) * (aA > 115 ? 0.4 : 1) : 0;
+  const heelT = 42 * (1 - Math.exp(-raw / 38)); // l'équipage choque les écoutes : la gîte sature
+  S.heel += (heelT - S.heel) * Math.min(1, dt * 0.8);
+  let sailV = A > 0 ? polar(twa, w.spd) * Math.pow(ar, 0.35) : 0;
+  if (S.heel > 25) sailV *= 0.85;
+  const motV = S.eng ? 7.2 * Math.max(0, S.thr / 100) - 4.5 * Math.max(0, -S.thr / 100) : 0;
+  const target = Math.max(sailV, 0) + (motV >= 0 ? Math.max(0, motV - sailV * 0.6) : motV);
+  S.v += ((target * KN) - S.v) * Math.min(1, dt * 0.12);
+  // barre / pilote ; ardeur quand on gîte trop
+  let rud = steer;
+  if (S.ap && !steer) rud = Math.max(-1, Math.min(1, norm(S.apH - S.hdg) / 15));
+  const auth = Math.min(1, Math.abs(S.v) / 1.2) + (S.eng && S.thr > 5 ? 0.3 : 0);
+  S.hdg += rud * 7 * auth * dt * Math.sign(S.v || 1);
+  if (S.heel > 22) S.hdg += Math.sign(twa) * (S.heel - 22) * 0.12 * dt; // le bateau veut lofer
+  if (S.heel > 32 && Math.abs(twa) > 30) once('lof', 40, () => { S.hdg += Math.sign(twa) * 45; S.v *= 0.4; ev('Départ au lof : trop de toile pour le vent', -10); });
+  S.hdg = (S.hdg + 360) % 360;
+  // avance, dérive au près
+  const lee = Math.abs(twa) < 70 && A > 0 ? 5 * Math.sign(twa) : 0, c = (S.hdg - lee) * D;
+  S.x += Math.sin(c) * S.v * dt; S.y += Math.cos(c) * S.v * dt;
+  // fond et terre
+  const ld = landDist(S), dep = depthAt(S);
+  if (dep < 2.1) once('ground', 30, () => { S.v = 0; S.x -= Math.sin(S.hdg * D) * 15; S.y -= Math.cos(S.hdg * D) * 15; ev('Talonnage : vous avez touché le fond près de la côte', -15); });
+  // 5 nœuds dans la bande des 300 m
+  if (ld < 300 && S.v / KN > 5.5) once('b300', 90, () => ev('Plus de 5 nœuds dans la bande des 300 m', -3));
+  if (S.t % 10 < dt) { S.track.push({ x: S.x, y: S.y }); if (S.track.length > 600) S.track.shift(); }
+  logic(dt, w, ld);
+}
+// ---------- déroulé du scénario ----------
+const STEPS = {
+  1: 'Sortez du port d\u2019Hyères et faites route vers l\u2019anse du Bon Renaud, côte nord de Porquerolles (environ 4,5 milles).',
+  2: 'Dans l\u2019anse : voiles rangées, au moteur, face au vent, à moins d\u2019un nœud au-dessus de la tache de sable. Puis « Mouiller ».',
+  3: 'Mouillé. Profitez de la pause déjeuner, puis relevez l\u2019ancre pour Port-Cros.',
+  4: 'Cap à l\u2019est vers Port-Cros (environ 7 milles), en passant au nord des îles. Gardez une oreille sur la VHF.',
+  5: 'Grain annoncé ! Préparez le bord avant qu\u2019il arrive.',
+  6: 'Le grain est sur vous : tenez le bateau, voilure réduite, cap au large.',
+  7: 'Le grain est passé. Entrez dans la zone de Bagaud à 5 nœuds au plus, et prenez la bouée B 23.',
+};
+const PREP = [['gilets', 'Gilets et harnais pour tout le monde'], ['panneaux', 'Fermer panneaux et hublots'], ['moteur', 'Moteur démarré, prêt à servir'], ['position', 'Noter la position et l\u2019heure au journal'], ['veille', 'Veille VHF canal 16']];
+function logic(dt, w, ld) {
+  const dBR = Math.hypot(S.x - P.sand.x, S.y - P.sand.y), dZ = Math.hypot(S.x - P.zmel.x, S.y - P.zmel.y);
+  if (S.step === 1 && dBR < 700) { S.step = 2; setSpeed(1); msg('Vous arrivez dans l\u2019anse du Bon Renaud. Repérez le sable.'); }
+  if (S.step === 4 && S.x > M([6.27, 43]).x && !S.grain) { S.grain = 1; S.grainT = 0; S.step = 5; setSpeed(1); vhf(); }
+  if (S.grain === 1) { S.grainT += dt; if (S.grainT > 240) hit(ld); }
+  else if (S.grain === 2) { S.grainT += dt; if (S.grainT > 330) { S.grain = 3; S.grainT = 0; S.step = 7; msg('Le grain s\u2019éloigne vers le sud-est. Bien tenu.', 'good'); ev('Grain traversé sans casse', 0); } }
+  else if (S.grain === 3) S.grainT += dt;
+  if (S.step >= 4 && dZ < 450) {
+    if (S.v / KN > 5.5) once('zmel5', 120, () => ev('Plus de 5 nœuds dans la zone de mouillage', -5));
+    if (S.step === 4 || S.step === 5) { S.step = 7; S.grain = S.grain || 3; }
+  }
+  if (S.step >= 2 && speed > 1 && (ld < 350 || dZ < 600 || dBR < 700)) setSpeed(1);
+}
+function vhf() {
+  const box = $('vhf'); box.hidden = false;
+  box.innerHTML = '<b>VHF · canal 16 puis 80</b><br>« Sécurité, sécurité, sécurité. Ici CROSS Méditerranée. Bulletin météorologique spécial : grains orageux en cours de Toulon aux îles d\u2019Hyères, rafales de 35 nœuds de nord-ouest, mer agitée. Fin. »<br><button id="vOk">Compris</button>';
+  $('vOk').onclick = () => { box.hidden = true; };
+  msg('Bulletin spécial : un grain arrive du nord-ouest dans quelques minutes', 'bad');
+}
+function hit(ld) {
+  S.grain = 2; S.grainT = 0; S.step = 6; setSpeed(1);
+  const miss = PREP.filter(([k]) => !S.prep[k]);
+  for (const [, n] of miss) ev('Pas fait avant le grain : ' + n.toLowerCase(), -5);
+  if (!miss.length) ev('Bord préparé avant le grain', 0);
+  if (area() > 30) ev('Trop de toile à l\u2019arrivée du grain : 2 ris et génois roulé conseillés', -10); else ev('Voilure réduite à temps', 0);
+  if (ld < 800) ev('Trop près de la côte sous le grain : il faut de l\u2019eau à courir', -5);
+  msg('Le grain arrive : 30 à 35 nœuds, pluie, visibilité réduite', 'bad');
+}
+// ---------- manœuvres ----------
+function renderActions() {
+  const box = $('actions'); const items = [];
+  const dBR = Math.hypot(S.x - P.sand.x, S.y - P.sand.y), d23 = Math.hypot(S.x - P.b23.x, S.y - P.b23.y);
+  if (S.step === 2 || (S.step === 1 && dBR < 900)) items.push(['anchor', 'Mouiller l\u2019ancre', dBR < 400 && S.v < 0.6 ? 'ready' : '']);
+  if (S.step === 3 && !S.lunch) items.push(['lunch', 'Pause déjeuner (jusqu\u2019à 14 h)', 'ready']);
+  if (S.step === 3 && S.lunch) items.push(['weigh', 'Relever l\u2019ancre', S.eng ? 'ready' : '']);
+  if (S.step === 5 || S.step === 6) for (const [k, n] of PREP) items.push(['prep:' + k, n, S.prep[k] ? 'done' : 'ready']);
+  if (S.step === 7) items.push(['buoy', 'Prendre la bouée B 23', d23 < 12 && S.v < 0.5 ? 'ready' : '']);
+  if (S.step >= 4 && S.step < 7) items.push(['anchorX', 'Mouiller l\u2019ancre ici', '']);
+  const key = items.map(i => i.join()).join('|') + S.step;
+  if (box.dataset.k === key) return; box.dataset.k = key;
+  box.innerHTML = '<h3>Manœuvres</h3>' + items.map(([k, n, c]) => '<button class="act ' + c + '" data-a="' + k + '"><span>' + n + '</span><span>' + (c === 'done' ? '✓' : '') + '</span></button>').join('');
+  for (const b of box.querySelectorAll('[data-a]')) b.onclick = () => action(b.dataset.a);
+  $('mission').querySelector('span').textContent = STEPS[S.step] || '';
+}
+function action(a) {
+  const w = wind(), twa = Math.abs(norm(w.dir - S.hdg));
+  if (a === 'anchor' || a === 'anchorX') {
+    if (a === 'anchorX') { ev('Ancre mouillée hors zone : inutile ici, et interdite près de Port-Cros', -5); return; }
+    if (area() > 0) { msg('Rangez d\u2019abord les voiles : on mouille au moteur', 'bad'); return; }
+    if (S.v > 0.6) { msg('Trop vite : arrêtez le bateau (moins d\u2019un nœud)', 'bad'); return; }
+    const dep = depthAt(S);
+    dialog('Mouiller l\u2019ancre', 'Fond : ' + fmt(dep) + ' m, vent ' + Math.round(w.spd) + ' nœuds. Quelle longueur de chaîne filez-vous ?', [10, 20, 30, 45].map(c => [c + ' m de chaîne', () => anchor(c, dep)]));
+  }
+  if (a === 'lunch') { S.lunch = true; S.clock = Math.max(S.clock, 14 * 3600); msg('Bon appétit. Il est 14 h, le vent a un peu forci.', 'good'); save(); }
+  if (a === 'weigh') { if (!S.eng) { msg('Démarrez le moteur avant de relever l\u2019ancre', 'bad'); return; } S.anchored = false; S.step = 4; msg('Ancre à poste. Cap sur Port-Cros.', 'good'); save(); }
+  if (a.startsWith('prep:')) { const k = a.slice(5); if (k === 'moteur' && !S.eng) { msg('Démarrez le moteur (panneau Moteur)', 'bad'); return; } S.prep[k] = true; renderActions(); }
+  if (a === 'buoy') {
+    const d23 = Math.hypot(S.x - P.b23.x, S.y - P.b23.y);
+    const near = BUOYS.find(b => !b.mine && Math.hypot(S.x - b.x, S.y - b.y) < 12);
+    if (near) { msg(near.n + ' n\u2019est pas votre bouée : la vôtre est la B 23', 'bad'); return; }
+    if (d23 > 12) { msg('Trop loin de la B 23 : l\u2019équipier ne l\u2019attrape pas à la gaffe', 'bad'); return; }
+    if (S.v > 0.5) { msg('Trop vite : la bouée échappe à l\u2019équipier', 'bad'); ev('Bouée manquée, approche trop rapide', -3); return; }
+    if (twa > 50) ev('Bouée prise vent de travers : approchez face au vent', -3);
+    if (area() > 0) ev('Bouée prise sous voiles : à faire au moteur, voiles rangées', -3);
+    S.moored = true; finish();
+  }
+}
+function anchor(chain, dep) {
+  closeDlg();
+  const dSand = Math.hypot(S.x - P.sand.x, S.y - P.sand.y), w = wind(), twa = Math.abs(norm(w.dir - S.hdg));
+  if (dSand > 400) { msg('Vous n\u2019êtes pas dans l\u2019anse du Bon Renaud', 'bad'); return; }
+  if (dSand > SAND_R) ev('Ancre dans l\u2019herbier de posidonie : protégé, et l\u2019ancre tient mal', -15); else ev('Ancre dans le sable', 0);
+  const need = dep * 3, good = dep * 5;
+  if (chain < need) { ev('Pas assez de chaîne (3 fois le fond au minimum) : le bateau chasse', -10); msg('Le bateau chasse : relevez et recommencez avec plus de chaîne', 'bad'); return; }
+  if (chain > good + 12 && dSand > 0) ev('Beaucoup de chaîne : rayon d\u2019évitage énorme au milieu des voisins', -2);
+  if (twa > 40) ev('Mouillé vent de travers : on se présente face au vent', -3);
+  S.anchored = true; S.chain = chain; S.step = 3; S.v = 0; S.thr = 0; $('thr').value = 0;
+  msg('Ancre tenue avec ' + chain + ' m de chaîne. Pause déjeuner possible.', 'good'); save();
+}
+function dialog(title, txt, opts) {
+  $('dlgBody').innerHTML = '<h2>' + title + '</h2><p>' + txt + '</p><div class="opts">' + opts.map((o, i) => '<button data-i="' + i + '">' + o[0] + '</button>').join('') + '</div><div class="go"><button class="ghost" id="dlgX">Annuler</button></div>';
+  for (const b of $('dlgBody').querySelectorAll('[data-i]')) b.onclick = opts[+b.dataset.i][1];
+  $('dlgX').onclick = closeDlg; $('dlg').hidden = false; paused = true;
+}
+function closeDlg() { $('dlg').hidden = true; paused = false; }
+function finish() {
+  S.done = true; paused = true;
+  const st = S.score >= 90 ? 3 : S.score >= 70 ? 2 : S.score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || S.score > o.best) p[EXID] = { best: S.score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); localStorage.removeItem(SAVE); } catch (e) {}
+  $('eTitle').textContent = st >= 2 ? 'Amarré à Port-Cros, belle journée !' : 'Amarré à Port-Cros… après quelques frayeurs';
+  $('eSub').textContent = '★'.repeat(st) + '☆'.repeat(3 - st) + ' · ' + S.score + ' points · arrivée à ' + hhmm(S.clock);
+  $('eEv').innerHTML = S.ev.map(e => '<li><span>' + hhmm(e.c) + ' · ' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
+  const tips = [];
+  if (S.ev.some(e => e.txt.includes('posidonie'))) tips.push('La posidonie se voit en sombre sur l\u2019eau ; le sable en clair. Mouillez au milieu de la tache claire.');
+  if (S.ev.some(e => e.txt.includes('chaîne'))) tips.push('Chaîne : 3 fois le fond au minimum, 5 fois par vent frais.');
+  if (S.ev.some(e => e.txt.includes('Pas fait'))) tips.push('Dès un bulletin spécial : gilets, panneaux fermés, moteur prêt, position notée, veille 16, voilure réduite. Tout se fait avant le grain.');
+  if (S.ev.some(e => e.txt.includes('lof'))) tips.push('Un départ au lof annonce trop de toile : réduisez avant, il est trop tard pendant.');
+  tips.push('Dans la zone de Bagaud, la journée est libre et gratuite ; la nuit (18 h à 8 h) se réserve. Une bouée, un bateau ; ancre interdite.');
+  $('eTips').innerHTML = tips.map(t => '<li>' + t + '</li>').join('');
+  $('end').hidden = false;
+}
+const hhmm = s => { const h = Math.floor(s / 3600) % 24, m = Math.floor(s % 3600 / 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
+// ---------- dessin ----------
+let W, H, dpr;
+function resize() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
+addEventListener('resize', resize); resize();
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sideW = W > 820 ? 318 : 0, cxW = (W - sideW) / 2, cyH = W > 820 ? H / 2 : H * 0.28;
+  const T = p => [cxW + (p.x - S.x) * zoom, cyH - (p.y - S.y) * zoom];
+  cx.fillStyle = '#cfe6ef'; cx.fillRect(0, 0, W, H);
+  // petits fonds : halo plus clair près des terres
+  for (const poly of Object.values(POLY)) { cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(...T(p)) : cx.moveTo(...T(p))); cx.closePath(); cx.strokeStyle = '#eaf6fa'; cx.lineWidth = 600 * zoom; cx.lineJoin = 'round'; cx.stroke(); cx.strokeStyle = '#ddf0f6'; cx.lineWidth = 1300 * zoom; cx.globalAlpha = .5; cx.stroke(); cx.globalAlpha = 1; }
+  // herbiers et sable
+  for (const q of POSI) { const [x, y] = T(q.c); cx.fillStyle = 'rgba(70,130,80,.35)'; cx.beginPath(); cx.arc(x, y, q.r * zoom, 0, 7); cx.fill(); }
+  { const [x, y] = T(P.sand); cx.fillStyle = '#f3ecd2'; cx.beginPath(); cx.arc(x, y, SAND_R * zoom, 0, 7); cx.fill(); if (zoom > 0.3) { cx.fillStyle = '#7a6a40'; cx.font = '600 12px Barlow'; cx.textAlign = 'center'; cx.fillText('sable', x, y + 4); } }
+  // zone de Bagaud
+  { const [x, y] = T(P.zmel); cx.strokeStyle = '#c2187a'; cx.setLineDash([6, 6]); cx.lineWidth = 1.5; cx.beginPath(); cx.arc(x, y, 450 * zoom, 0, 7); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#8a1456'; cx.font = '600 12px Barlow'; cx.textAlign = 'center'; cx.fillText('ZMEL de Bagaud · ancre interdite · 5 nd', x, y - 450 * zoom - 6); }
+  // terres
+  for (const poly of Object.values(POLY)) { cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(...T(p)) : cx.moveTo(...T(p))); cx.closePath(); cx.fillStyle = '#f0dfb0'; cx.fill(); cx.strokeStyle = '#a58c55'; cx.lineWidth = 1.2; cx.stroke(); }
+  cx.fillStyle = '#6b5a35'; cx.textAlign = 'center';
+  for (const [n, lo, la] of NAMES) { const [x, y] = T(M([lo, la])); cx.font = (n === n.toUpperCase() ? '700 15px' : 'italic 500 13px') + ' Barlow'; cx.fillStyle = n.startsWith('Rade') || n.startsWith('Passe') ? '#4a7f92' : '#6b5a35'; cx.fillText(n, x, y); }
+  // ports et repères
+  const mark = (p, txt, col) => { const [x, y] = T(p); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, 4, 0, 7); cx.fill(); cx.fillStyle = '#10232c'; cx.font = '600 12px Barlow'; cx.fillText(txt, x, y - 8); };
+  mark(P.portH, 'Port d\u2019Hyères', '#10232c'); mark(P.portPC, 'Port de Port-Cros', '#10232c'); mark(P.bonRenaud, 'Anse du Bon Renaud', '#c2187a');
+  // bouées de la zone
+  for (const b of BUOYS) { const [x, y] = T(b); cx.fillStyle = b.mine ? '#ffcf3a' : '#ffffff'; cx.strokeStyle = b.mine ? '#c2187a' : '#4a7f92'; cx.lineWidth = b.mine ? 2.5 : 1.2; cx.beginPath(); cx.arc(x, y, Math.max(3, 1.2 * zoom * 3), 0, 7); cx.fill(); cx.stroke(); if (b.occ) { cx.fillStyle = '#4d5b63'; cx.beginPath(); cx.ellipse(x - 6 * zoom * 2, y + 4 * zoom * 2, Math.max(2, 6 * zoom), Math.max(1.2, 2 * zoom), 0.4, 0, 7); cx.fill(); } if (zoom > 0.6 || b.mine) { cx.fillStyle = b.mine ? '#8a1456' : '#4a7f92'; cx.font = '700 11px Barlow'; cx.fillText(b.n, x, y - 7); } }
+  // route parcourue
+  cx.strokeStyle = 'rgba(194,24,122,.6)'; cx.lineWidth = 2; cx.beginPath(); S.track.forEach((p, i) => i ? cx.lineTo(...T(p)) : cx.moveTo(...T(p))); cx.lineTo(...T(S)); cx.stroke();
+  // prochain objectif
+  const goal = S.step <= 2 ? P.sand : S.step >= 4 ? P.b23 : null;
+  if (goal && !S.done) { const [gx, gy] = T(goal), [bx, by] = T(S); cx.strokeStyle = 'rgba(16,35,44,.35)'; cx.setLineDash([4, 6]); cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(gx, gy); cx.stroke(); cx.setLineDash([]); const dist = Math.hypot(goal.x - S.x, goal.y - S.y) / 1852; cx.fillStyle = '#10232c'; cx.font = '600 12px Barlow'; cx.fillText(fmt(dist) + ' M · ' + String(Math.round((Math.atan2(goal.x - S.x, goal.y - S.y) / D + 360) % 360)).padStart(3, '0') + '°', (bx + gx) / 2, (by + gy) / 2 - 6); }
+  // le grain : tache sombre venant du nord-ouest
+  if (S.grain === 1 || S.grain === 2) {
+    const k = S.grain === 1 ? 1 - S.grainT / 240 : -S.grainT / 200, c = { x: S.x - 2500 * k * 0.7, y: S.y + 2500 * k * 0.7 }, [x, y] = T(c), r = 1800 * zoom;
+    const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(30,40,50,.55)'); g.addColorStop(1, 'rgba(30,40,50,0)'); cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // bateau
+  { const [x, y] = T(S), s = Math.max(1, 12 * zoom); cx.save(); cx.translate(x, y); cx.rotate(S.hdg * D);
+    const L = Math.max(9, s * 0.95), B = L * 0.32;
+    cx.fillStyle = '#fff'; cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -L); cx.bezierCurveTo(B, -L * 0.4, B, L * 0.5, B * 0.7, L * 0.7); cx.lineTo(-B * 0.7, L * 0.7); cx.bezierCurveTo(-B, L * 0.5, -B, -L * 0.4, 0, -L); cx.fill(); cx.stroke();
+    const w = wind(), twa = norm(w.dir - S.hdg), side = twa > 0 ? -1 : 1;
+    if (S.main >= 0) { const a = side * Math.max(8, Math.min(80, (Math.abs(twa) - 25) * 0.6)) * D; cx.strokeStyle = '#10232c'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -L * 0.15); cx.lineTo(Math.sin(a) * L * 0.8, -L * 0.15 + Math.cos(a) * L * 0.8); cx.stroke(); }
+    if (S.gen > 0) { cx.strokeStyle = '#3d7a8f'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(0, -L); cx.quadraticCurveTo(side * B * 1.4, -L * 0.4, side * B * 0.9 * S.gen / 100 + side * 2, L * 0.05); cx.stroke(); }
+    if (S.anchored) { cx.strokeStyle = '#10232c'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(0, -L); cx.lineTo(0, -L - S.chain * zoom); cx.stroke(); }
+    cx.restore(); }
+  // pluie pendant le grain
+  if (S.grain === 2) { cx.fillStyle = 'rgba(120,130,140,.35)'; cx.fillRect(0, 0, W, H); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1; for (let i = 0; i < 120; i++) { const x = (i * 137 + S.t * 400) % W, y = (i * 89 + S.t * 900) % H; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - 6, y + 14); cx.stroke(); } }
+  // rose du vent
+  const w = wind(); cx.save(); cx.translate(cxW * 2 - 54, H - 64); cx.fillStyle = '#0f1c22d9'; cx.beginPath(); cx.arc(0, 0, 40, 0, 7); cx.fill(); cx.fillStyle = '#9fc4cc'; cx.font = '700 11px Barlow'; cx.fillText('N', 0, -28); cx.rotate((w.dir + 180) * D); cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, 22); cx.lineTo(0, -20); cx.moveTo(-7, -9); cx.lineTo(0, -21); cx.lineTo(7, -9); cx.stroke(); cx.restore();
+}
+function ui() {
+  const w = wind(), twa = norm(w.dir - S.hdg);
+  $('iClock').textContent = hhmm(S.clock); $('iSog').textContent = fmt(Math.abs(S.v) / KN) + ' nd'; $('iHdg').textContent = String(Math.round(S.hdg)).padStart(3, '0') + '°';
+  $('iWind').textContent = Math.round(w.spd) + ' nd ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(w.dir / 45) % 8] + ' · ' + Math.abs(Math.round(twa)) + '°';
+  $('iHeel').textContent = Math.round(S.heel) + '°'; $('iHeel').style.color = S.heel > 30 ? '#ff6b5a' : S.heel > 22 ? '#ffcf3a' : '#fff';
+  const dep = depthAt(S); $('iDepth').textContent = fmt(dep, dep < 10 ? 1 : 0) + ' m'; $('iDepth').style.color = dep < 4 ? '#ff6b5a' : '#fff';
+  $('iScore').textContent = S.score;
+  for (const b of $('gMain').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.m === S.main);
+  $('gen').value = S.gen; $('genO').textContent = S.gen + ' %';
+  $('eng').setAttribute('aria-pressed', S.eng); $('eng').textContent = S.eng ? 'Moteur en marche' : 'Démarrer'; $('thrO').textContent = S.thr;
+  $('ap').setAttribute('aria-pressed', S.ap); $('ap').textContent = S.ap ? 'Pilote ' + String(Math.round(S.apH)).padStart(3, '0') + '°' : 'Pilote';
+}
+// ---------- boucle ----------
+let saveTick = 0;
+function loop(ts) {
+  const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
+  if (!paused && S && !S.done) { let left = real * speed; while (left > 0) { const dt = Math.min(0.1, left); left -= dt; step(dt); } if ((saveTick += real) > 10) { saveTick = 0; save(); } }
+  if (S) { draw(); ui(); renderActions(); }
+  requestAnimationFrame(loop);
+}
+// ---------- commandes ----------
+function setSpeed(v) { speed = v; $('bTime').textContent = '×' + v; }
+$('bTime').onclick = () => {
+  const ld = landDist(S), list = [1, 4, 10, 30], next = list[(list.indexOf(speed) + 1) % list.length];
+  if (next > 1 && (ld < 350 || S.step === 2 || S.step === 6 || S.step === 7 && Math.hypot(S.x - P.zmel.x, S.y - P.zmel.y) < 700)) { msg('Accélération possible seulement au large, loin des manœuvres'); setSpeed(1); return; }
+  setSpeed(next);
+};
+const hold = (el, v) => { const on = e => { e.preventDefault(); steer = v; el.classList.add('on'); if (S.ap) { S.ap = false; } }, off = () => { if (steer === v) steer = 0; el.classList.remove('on'); }; el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); };
+hold($('bL'), -1); hold($('bR'), 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; });
+addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
+for (const b of $('gMain').querySelectorAll('button')) b.onclick = () => { S.main = +b.dataset.m; };
+$('gen').oninput = e => { S.gen = +e.target.value; };
+$('eng').onclick = () => { S.eng = !S.eng; if (!S.eng) { S.thr = 0; $('thr').value = 0; } };
+$('thr').oninput = e => { if (!S.eng) { msg('Démarrez le moteur'); e.target.value = 0; return; } S.thr = +e.target.value; };
+$('ap').onclick = () => { S.ap = !S.ap; S.apH = Math.round(S.hdg); };
+$('apM').onclick = () => { S.ap = true; S.apH = (Math.round(S.apH || S.hdg) - 10 + 360) % 360; };
+$('apP').onclick = () => { S.ap = true; S.apH = (Math.round(S.apH || S.hdg) + 10) % 360; };
+$('zIn').onclick = () => { zoom = Math.min(3, zoom * 1.5); }; $('zOut').onclick = () => { zoom = Math.max(0.03, zoom / 1.5); };
+$('bQuit').onclick = () => { save(); location.href = 'index.html'; };
+addEventListener('pagehide', () => save());
+document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.done) save(); });
+function begin(fromSave) {
+  S = fromSave || fresh(); started = true; $('brief').hidden = true; $('end').hidden = true; paused = false; setSpeed(1);
+  $('thr').value = S.thr; $('actions').dataset.k = ''; renderActions();
+  msg(fromSave ? 'Reprise à ' + hhmm(S.clock) + ' · ' + (STEPS[S.step] || '').split('.')[0] : 'Moteur en marche. Sortez du port à 5 nœuds au plus.');
+}
+const sv = load();
+if (sv && !sv.done) { $('bGo').textContent = 'Reprendre (' + hhmm(sv.clock) + ')'; $('bNew').hidden = false; }
+$('bGo').onclick = () => begin(sv && !sv.done ? sv : null);
+$('bNew').onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
+$('bAgain').onclick = () => begin(null);
+S = sv && !sv.done ? sv : fresh(); requestAnimationFrame(loop);
+window.__cr = { get S() { return S; }, P, step, action, landDist, depthAt, setSpeed, save, finish, anchor };
+}
+</script>
+</body>
+</html>
