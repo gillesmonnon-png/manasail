@@ -95,6 +95,9 @@ const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 const NAMES = { cata: 'Catamaran 42 pi', roue: 'Monocoque 38 pi', franche: 'Monocoque 25 pi', horsbord: 'Semi-rigide 6 m' };
 const BK = (() => { let k = new URLSearchParams(location.search).get('boat'); if (!k) try { k = JSON.parse(localStorage.getItem('manasail.boat') || '""'); } catch (e) {} return NAMES[k] ? k : 'roue'; })();
 const SPEC = S.SPECS[BK], NE = SPEC.engines.length;
+const VOILE = new URLSearchParams(location.search).get('voile') === '1' && SPEC.kind === 'mono'; // homme à la mer sous voiles (monocoques)
+function polar(twa) { const a = Math.abs(twa); if (a < 35) return 0; const pts = [[35, 0], [45, 5.2], [60, 6.2], [90, 6.8], [120, 6.6], [150, 5.6], [180, 4.6]]; for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) { const [a0, v0] = pts[i - 1], [a1, v1] = pts[i]; return (v0 + (v1 - v0) * (a - a0) / (a1 - a0)) * (BK === 'franche' ? 0.85 : 1); } return 4.6; }
+let engOn = !VOILE;
 const WIND_FROM = 250, env = { wind: S.windVector(WIND_FROM, 16), current: S.currentVector(100, 0.6), gusts: 0.25 };
 const ACTS = [['cri', 'Crier « Un homme à la mer ! »', 5], ['bouee', 'Lancer la bouée et la perche', 10], ['vigie', 'Désigner une vigie qui pointe', 15], ['mob', 'Bouton MOB du GPS', 20], ['mayday', 'MAYDAY canal 16 / ASN', 120]];
 let b, ctrl, t, fallT, mob, buoy, mark, done, score, ev, cool, steer = 0, paused = true, acts, prop, msgT, phase;
@@ -102,7 +105,7 @@ function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = '
 function add(txt, pts) { ev.push({ txt, pts }); score = Math.max(0, score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
 function once(k, cd, fn) { if ((cool[k] ?? -1e9) + cd <= t) { cool[k] = t; fn(); } }
 function reset() {
-  b = S.makeBoat(SPEC, { x: 0, y: 0, headingDeg: 20, u: 3, loaded: false });
+  b = S.makeBoat(SPEC, { x: 0, y: 0, headingDeg: VOILE ? 340 : 20, u: 3, loaded: false }); engOn = !VOILE; if (VOILE) $('gas').value = 0;
   ctrl = { throttle: SPEC.engines.map(() => 0.4), rudder: 0 }; t = 0; fallT = 6 + Math.random() * 8; mob = null; buoy = null; mark = null; done = false;
   score = 100; ev = []; cool = {}; acts = {}; prop = false; phase = 'cruise'; $('gas').value = 40;
   $('task').textContent = 'Route au nord-nord-est. Restez attentif…'; renderSide();
@@ -110,6 +113,7 @@ function reset() {
 function renderSide() {
   const box = $('side');
   box.innerHTML = '<h3>Alerte et sécurité</h3>' + ACTS.map(([k, n]) => '<button class="act ' + (acts[k] ? 'done' : phase === 'mob' ? 'ready' : '') + '" data-a="' + k + '"' + (phase === 'cruise' ? ' disabled' : '') + '><span>' + n + '</span><span>' + (acts[k] ? Math.round(acts[k]) + ' s' : '') + '</span></button>').join('') +
+    (VOILE ? '<h3>Moteur</h3><button class="act ' + (engOn ? 'done' : '') + '" data-a="eng"' + (phase === 'cruise' ? ' disabled' : '') + '><span>' + (engOn ? 'Moteur en marche' : 'Vérifier qu\u2019aucun bout ne traîne, démarrer') + '</span><span>' + (engOn ? '✓' : '') + '</span></button>' : '') +
     '<h3>Récupération</h3><button class="act' + (phase === 'mob' && mob && dist() < 4 ? ' ready' : '') + '" data-a="pick"' + (phase !== 'mob' ? ' disabled' : '') + '><span>Récupérer l\u2019équipier</span><span></span></button>';
   for (const el of box.querySelectorAll('[data-a]')) el.onclick = () => act(el.dataset.a);
 }
@@ -117,6 +121,7 @@ const dist = () => mob ? Math.hypot(mob.x - b.x, mob.y - b.y) : 999;
 function act(k) {
   if (phase !== 'mob') return;
   if (k === 'pick') return pick();
+  if (k === 'eng') { engOn = true; msg('Écoutes et bouts à bord, moteur en marche', 'good'); renderSide(); return; }
   if (acts[k]) return;
   const dt = t - fallT; acts[k] = dt;
   const lim = ACTS.find(a => a[0] === k)[2];
@@ -139,7 +144,7 @@ function pick() {
 function finish(tt) {
   done = true; paused = true;
   const st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
-  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const id = 'hom-' + BK, o = p[id] || {}; if (!o.best || score > o.best) p[id] = { best: score, stars: st, date: Date.now() }; if (!p['hom-manoeuvre'] || score > p['hom-manoeuvre'].best) p['hom-manoeuvre'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const id = (VOILE ? 'homvoile-' : 'hom-') + BK, o = p[id] || {}; if (!o.best || score > o.best) p[id] = { best: score, stars: st, date: Date.now() }; if (!p['hom-manoeuvre'] || score > p['hom-manoeuvre'].best) p['hom-manoeuvre'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
   $('eTitle').textContent = st >= 2 ? 'Équipier récupéré, bien joué' : 'Équipier récupéré… de justesse';
   $('eStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('eScore').textContent = score;
   $('eSub').textContent = 'Récupéré en ' + Math.floor(tt / 60) + ' min ' + String(Math.round(tt % 60)).padStart(2, '0') + ' s · ' + NAMES[BK];
@@ -148,8 +153,11 @@ function finish(tt) {
 }
 function sim(dt) {
   t += dt;
-  const g = +$('gas').value / 100;
-  ctrl.throttle = SPEC.engines.map(() => g);
+  let g = +$('gas').value / 100;
+  if (!engOn) { if (Math.abs(g) > 0.05) msg('Moteur arrêté : démarrez-le, ou manœuvrez à la voile'); g = 0; }
+  let sailT = 0;
+  if (VOILE) { const twa = ((WIND_FROM - b.psi / D) % 360 + 540) % 360 - 180, vt = polar(twa) * KN * (env.wind ? 1 : 1); sailT = (SPEC.Cx * vt * vt + SPEC.CxLin * vt) / SPEC.Tmax; }
+  ctrl.throttle = SPEC.engines.map(() => g + sailT);
   ctrl.rudder += (steer - ctrl.rudder) * Math.min(1, dt * 4);
   S.step(b, ctrl, env, t, dt);
   if (phase === 'cruise' && t >= fallT) {
@@ -162,7 +170,7 @@ function sim(dt) {
     if (buoy) { buoy.x += (env.current.x + env.wind.x * 0.03) * dt; buoy.y += (env.current.y + env.wind.y * 0.03) * dt; }
     const d = dist();
     // hélice : moteur embrayé tout près de la victime
-    if (d < 6 && Math.abs(g) > 0.05) once('prop', 30, () => add('Moteur embrayé à moins de 6 m de la victime : risque d\u2019hélice', -15));
+    if (d < 6 && engOn && Math.abs(g) > 0.05) once('prop', 30, () => add('Moteur embrayé à moins de 6 m de la victime : risque d\u2019hélice', -15));
     if (d < 2.5) { const g2 = S.groundVelocity(b, env); if (Math.hypot(g2.x - env.current.x, g2.y - env.current.y) > 1.5) once('hit', 20, () => add('Le bateau heurte la victime', -20)); }
     if (d > 150 && !acts.vigie && !acts.mob) once('lost', 60, () => msg('Vous l\u2019avez perdu de vue dans les vagues ! Il fallait une vigie et le MOB', 'bad'));
   }
@@ -209,7 +217,8 @@ hold($('bL'), -1); hold($('bR'), 1);
 $('bN').onclick = () => { $('gas').value = 0; };
 addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === 'ArrowUp') $('gas').value = Math.min(100, +$('gas').value + 10); if (e.key === 'ArrowDown') $('gas').value = Math.max(-100, +$('gas').value - 10); if (e.key === ' ') { e.preventDefault(); $('gas').value = 0; } });
 addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
-$('bTitle').firstChild.textContent = 'Homme à la mer · ' + NAMES[BK] + ' ';
+$('bTitle').firstChild.textContent = 'Homme à la mer' + (VOILE ? ' sous voiles' : '') + ' · ' + NAMES[BK] + ' ';
+if (VOILE) $('brief').querySelector('p').innerHTML = 'Vous naviguez <b>sous voiles</b>, au travers, 16 nœuds de vent. Moteur arrêté. Un équipier va tomber à l\u2019eau. La méthode la plus sûre : <b>virer tout de suite</b> sans toucher aux écoutes (arrêt rapide), rester près de la victime, puis revenir au <b>près serré</b> et <b>lofer bout au vent</b> pour s\u2019arrêter à côté d\u2019elle. Le moteur peut aider, mais seulement après avoir vérifié qu\u2019aucun bout ne traîne dans l\u2019eau.';
 $('bGo').onclick = () => { reset(); $('brief').hidden = true; paused = false; };
 $('bAgain').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
 reset(); requestAnimationFrame(loop);
