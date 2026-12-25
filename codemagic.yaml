@@ -1,0 +1,47 @@
+# Compilation dans le cloud (Codemagic) — aucun ordinateur nécessaire.
+workflows:
+  # 1. Tests, à chaque envoi de code.
+  tests:
+    name: ManaSail — tests
+    max_build_duration: 20
+    environment:
+      flutter: stable
+    triggering:
+      events: [push]
+    scripts:
+      - name: Préparer le projet et lancer les tests
+        script: bash setup.sh
+
+  # 2. App iPad/iPhone envoyée sur TestFlight.
+  # Avant le premier lancement : créer l'app « ManaSail » dans App Store Connect avec l'identifiant
+  # be.manaquest.manasail, et le groupe de testeurs externes « Testeurs ManaSail ».
+  ios-testflight:
+    name: ManaSail — iPad (TestFlight)
+    max_build_duration: 60
+    integrations:
+      app_store_connect: ManaQuest
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: be.manaquest.manasail
+    scripts:
+      - name: Préparer le projet et lancer les tests
+        script: bash setup.sh
+      - name: Profils de signature
+        script: xcode-project use-profiles
+      - name: Compiler l'app
+        script: |
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Testeurs ManaSail

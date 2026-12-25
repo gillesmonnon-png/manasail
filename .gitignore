@@ -1,2 +1,11 @@
 web/dist/
 __pycache__/
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+# dossiers générés par setup.sh (flutter create)
+android/
+ios/
