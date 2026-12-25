@@ -14,7 +14,7 @@ workflows:
 
   # 2. App iPad/iPhone envoyée sur TestFlight.
   # Avant le premier lancement : créer l'app « ManaSail » dans App Store Connect avec l'identifiant
-  # be.manaquest.manasail, et le groupe de testeurs externes « Testeurs ManaSail ».
+  # be.manaquest.manasail. Le premier build arrive chez les testeurs internes (toi).
   ios-testflight:
     name: ManaSail — iPad (TestFlight)
     max_build_duration: 60
@@ -43,5 +43,6 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
-        beta_groups:
-          - Testeurs ManaSail
+        # À activer quand le groupe de testeurs externes existe dans App Store Connect › TestFlight :
+        # beta_groups:
+        #   - Testeurs ManaSail

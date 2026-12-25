@@ -14,4 +14,11 @@ Catamaran 42 pieds générique, amarrage cul à quai à la pendille, avec vent, 
 
 Version jouable : https://claude.ai/artifact/HM81eRroyEpYPcdmYyg9gY
 
-Étape suivante : portage Flutter (Codemagic, Supabase), comme ManaRide.
+## App Flutter (iPad et Android)
+
+- `lib/sim/sim.dart` : moteur physique (portage du prototype web)
+- `lib/game/mooring_game.dart` : mission, manettes monolevier, score
+- `lib/ui/` : carte du port, cockpit, briefing et débriefing
+- `test/` : tests physique, mission et écran (GitHub Actions à chaque envoi)
+- `setup.sh` : génère les dossiers iOS et Android (`flutter create`) et règle l'app
+- `codemagic.yaml` : workflow « ManaSail — iPad (TestFlight) », identifiant `be.manaquest.manasail`
