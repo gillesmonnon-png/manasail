@@ -83,7 +83,8 @@ const S = Sim, KN = S.KN, D = Math.PI / 180;
 const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 const NAMES = { cata: 'Catamaran 42 pi', roue: 'Monocoque 38 pi', franche: 'Monocoque 25 pi', horsbord: 'Semi-rigide 6 m' };
 const Q = new URLSearchParams(location.search);
-const MODE = Q.get('ex') === 'remorquage' ? 'remorquage' : 'mouillage';
+const MODE = Q.get('ex') === 'remorquage' ? 'remorquage' : Q.get('ex') === 'couple' ? 'couple' : 'mouillage';
+const TOWING = MODE !== 'mouillage';
 const BK = (() => { let k = Q.get('boat'); if (!k) try { k = JSON.parse(localStorage.getItem('manasail.boat') || '""'); } catch (e) {} return NAMES[k] ? k : 'roue'; })();
 const SPEC = S.SPECS[BK];
 // baie : côte au sud (y < 0 = terre), ouverte au nord. Vent de sud-ouest qui descend de la côte.
@@ -105,7 +106,7 @@ function reset() {
   ctrl = { throttle: SPEC.engines.map(() => 0), rudder: 0 }; t = 0; score = 100; ev = []; cool = {}; done = false; $('gas').value = 25;
   st = { step: 1, anchor: null, chain: 0, set: false, drag: 0, held: 0, line: null, lineLen: 0, delivered: false };
   tow = null;
-  if (MODE === 'remorquage') { tow = S.makeBoat(S.MONO25, { x: 60, y: 380, headingDeg: 90 }); tow.lines = []; }
+  if (TOWING) { tow = S.makeBoat(S.MONO25, { x: 60, y: 380, headingDeg: 90 }); tow.lines = []; }
   task(); renderSide();
 }
 function task() {
@@ -114,6 +115,11 @@ function task() {
     2: 'Ancre au fond : reculez doucement en filant la chaîne (mouiller en culant).',
     3: 'Faites tête : marche arrière franche quelques secondes pour crocher l\u2019ancre.',
     4: 'Point mort. Surveillez le bateau : l\u2019ancre doit tenir pendant une minute.',
+  } : MODE === 'couple' ? {
+    1: 'Un voilier en panne dérive. Venez le long de son bord, parallèle, à moins de 3 m, presque arrêté.',
+    2: 'Amarrez-le à couple.',
+    3: 'Conduisez l\u2019ensemble jusqu\u2019à l\u2019entrée du port, à 3 nœuds au plus : le bateau tire du côté du remorqué, compensez à la barre.',
+    4: 'Arrivé : arrêtez l\u2019ensemble, puis larguez le remorqué.',
   } : {
     1: 'Un voilier en panne dérive. Approchez-le par le vent, lentement, à moins de 10 m.',
     2: 'Passez la remorque et choisissez sa longueur.',
@@ -127,6 +133,9 @@ function renderSide() {
   if (MODE === 'mouillage') {
     h += btn('drop', 'Mouiller l\u2019ancre', st.step === 1, st.step > 1);
     h += btn('weigh', 'Relever l\u2019ancre et recommencer', st.step >= 2 && !done, false);
+  } else if (MODE === 'couple') {
+    h += btn('raft', 'Amarrer à couple', st.step === 1 && alongside(), st.step > 1);
+    h += btn('drop', 'Larguer le remorqué', st.step >= 3, false);
   } else {
     h += btn('pass', 'Passer la remorque', st.step === 1 && tow && dist() < 10 && sog(b) < 0.8, st.step > 1);
     h += btn('drop', 'Larguer la remorque', st.step >= 3, false);
@@ -135,6 +144,12 @@ function renderSide() {
   for (const el of box.querySelectorAll('[data-a]')) el.onclick = () => act(el.dataset.a);
 }
 const btn = (k, n, ready, doneB) => '<button class="act ' + (doneB ? 'done' : ready ? 'ready' : '') + '" data-a="' + k + '"><span>' + n + '</span><span>' + (doneB ? '✓' : '') + '</span></button>';
+// le long du remorqué : parallèle, bord à bord à moins de 3 m, presque arrêté
+function alongside() {
+  if (!tow) return false;
+  const rel = Math.abs(((b.psi - tow.psi) / D % 360 + 540) % 360 - 180), d = Math.hypot(b.x - tow.x, b.y - tow.y);
+  return rel < 20 && d < (SPEC.B + S.MONO25.B) / 2 + 3 && sog(b) < 0.5;
+}
 const dist = () => { if (!tow) return 999; const a = S.toWorld(b, -SPEC.L / 2, 0), c = S.toWorld(tow, S.MONO25.L / 2, 0); return Math.hypot(a.x - c.x, a.y - c.y); };
 function dialog(title, txt, opts) {
   $('dlgBody').innerHTML = '<h2>' + title + '</h2><p>' + txt + '</p><div class="opts">' + opts.map((o, i) => '<button data-i="' + i + '">' + o[0] + '</button>').join('') + '</div><div class="go"><button class="ghost" id="dlgX">Annuler</button></div>';
@@ -152,6 +167,14 @@ function act(k) {
     }
     if (k === 'weigh' && st.anchor) { b.lines = []; st = { ...st, step: 1, anchor: null, set: false, drag: 0, held: 0 }; add('Ancre relevée pour recommencer', -3); task(); renderSide(); }
   } else {
+    if (k === 'raft' && st.step === 1) {
+      if (!alongside()) { msg('Venez parallèle au voilier, bord à bord, presque arrêté', 'bad'); return; }
+      dialog('Amarrer à couple', 'Comment placez-vous les deux bateaux ?', [
+        ['Mon arrière en retrait du sien : hélice et safran dégagés derrière lui, pare-battages, garde avant, garde arrière et traversières', () => raft(true)],
+        ['Étraves alignées, deux amarres suffisent', () => raft(false, 'Étraves alignées : votre safran est collé à son flanc et les deux amarres ne tiennent pas les efforts', -10)],
+        ['Mon étrave en retrait de son étrave, sans gardes', () => raft(false, 'Sans gardes, l\u2019ensemble se décale à chaque coup de gaz', -10)],
+      ]);
+    }
     if (k === 'pass' && st.step === 1) {
       if (dist() > 10) { msg('Trop loin pour lancer la remorque', 'bad'); return; }
       if (sog(b) > 0.8) { msg('Trop vite : l\u2019équipier d\u2019en face ne l\u2019attrape pas', 'bad'); return; }
@@ -161,8 +184,8 @@ function act(k) {
       dialog('Longueur de remorque', 'Mer peu agitée. Quelle longueur de remorque ?', [[10, 'trop courte'], [30, ''], [50, '']].map(([l]) => [l + ' m', () => passLine(l)]));
     }
     if (k === 'drop' && st.step >= 3) {
-      if (!st.delivered) { add('Remorque larguée avant l\u2019arrivée : le voilier repart à la dérive', -20); }
-      else if (sog(tow) > 1.2) add('Remorque larguée avec trop d\u2019erre : le voilier file sur la digue', -10);
+      if (!st.delivered) { add((MODE === 'couple' ? 'Remorqué largué' : 'Remorque larguée') + ' avant l\u2019arrivée : le voilier repart à la dérive', -20); }
+      else if (sog(tow) > (MODE === 'couple' ? 0.6 : 1.2)) add('Remorque larguée avec trop d\u2019erre : le voilier file sur la digue', -10);
       b.lines = []; tow.lines = []; st.line = null; finish();
     }
   }
@@ -181,15 +204,21 @@ function drop(chain, dep, bow, fwd) {
   b.lines = [{ bx: SPEC.L / 2, by: 0, ax: bow.x, ay: bow.y, rest: Math.sqrt(Math.max(1, chain * chain - dep * dep)), k: 6000, name: 'chaîne' }];
   msg('Ancre au fond, ' + chain + ' m de chaîne', 'good'); task(); renderSide();
 }
+function raft(ok, why, pts) {
+  if (!ok) add(why, pts);
+  // le remorqué se place à bâbord, son arrière en avant du nôtre
+  st.raft = { side: -((SPEC.B + S.MONO25.B) / 2 + 0.4), fwd: (SPEC.L - S.MONO25.L) / 2 + 1.5 };
+  st.step = 3; msg('Amarré à couple : le remorqué tire l\u2019ensemble de son côté', 'good'); task(); renderSide();
+}
 function passLine(len) {
   if (len < 20) add('Remorque trop courte : le remorqué tape dans votre sillage', -5);
   st.lineLen = len; st.step = 3; msg('Remorque tournée sur les deux bateaux (' + len + ' m)', 'good'); task(); renderSide();
 }
 function finish() {
   done = true; paused = true;
-  const sc = score, stars = sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 50 ? 1 : 0, id = (MODE === 'mouillage' ? 'mouillage-' : 'remorquage-') + BK;
+  const sc = score, stars = sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 50 ? 1 : 0, id = (MODE === 'mouillage' ? 'mouillage-' : MODE === 'couple' ? 'couple-' : 'remorquage-') + BK;
   try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[id] || {}; if (!o.best || sc > o.best) p[id] = { best: sc, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
-  $('eTitle').textContent = MODE === 'mouillage' ? (stars >= 2 ? 'Bien mouillé, l\u2019ancre tient' : 'Mouillé… à surveiller') : (stars >= 2 ? 'Remorquage réussi' : 'Remorqué… avec des frayeurs');
+  $('eTitle').textContent = MODE === 'couple' ? (stars >= 2 ? 'Remorquage à couple réussi' : 'Arrivé à couple… avec des frayeurs') : MODE === 'mouillage' ? (stars >= 2 ? 'Bien mouillé, l\u2019ancre tient' : 'Mouillé… à surveiller') : (stars >= 2 ? 'Remorquage réussi' : 'Remorqué… avec des frayeurs');
   $('eStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); $('eScore').textContent = sc;
   $('eSub').textContent = NAMES[BK] + (MODE === 'mouillage' && st.ratio ? ' · chaîne ' + st.chain + ' m pour ' + fmt(st.depth) + ' m de fond (' + fmt(st.ratio) + ' fois)' : '');
   $('eEv').innerHTML = (ev.length ? ev : [{ txt: 'Sans faute', pts: 0 }]).map(e => '<li><span>' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
@@ -208,13 +237,23 @@ function sim(dt) {
     const d = Math.hypot(a.x - c.x, a.y - c.y);
     if (d > st.lineLen + 2.5 && sog(b) > 1) once('jerk', 10, () => add('À-coup sur la remorque : démarrez et accélérez doucement', -5));
   }
-  S.step(b, ctrl, env, t, dt);
-  if (tow) S.step(tow, { throttle: [0], rudder: 0 }, env, t, dt);
+  if (MODE === 'couple' && st.raft && st.step >= 3) {
+    // à couple : le remorqué freine et fait tourner l'ensemble de son côté (bâbord)
+    const c2 = { throttle: ctrl.throttle.map(x => x * 0.75), rudder: Math.max(-1, Math.min(1, ctrl.rudder - 0.25 * Math.min(1, Math.abs(b.u) / 2))) };
+    S.step(b, c2, env, t, dt);
+    b.r -= 0.012 * b.u * dt; // couple de traînée du remorqué
+    const p = S.toWorld(b, st.raft.fwd, st.raft.side); Object.assign(tow, { x: p.x, y: p.y, psi: b.psi, u: b.u, v: b.v, r: b.r });
+    if (sog(b) > 3.5 * KN) once('v3', 15, () => add('Plus de 3 nœuds à couple : les amarres et les pare-battages souffrent', -5));
+    if (st.step === 3 && Math.hypot(b.x - PORT.x, b.y - PORT.y) < 60) { st.delivered = true; st.step = 4; msg('À l\u2019entrée du port : arrêtez l\u2019ensemble, puis larguez', 'good'); task(); }
+  } else {
+    S.step(b, ctrl, env, t, dt);
+    if (tow) S.step(tow, { throttle: [0], rudder: 0 }, env, t, dt);
+  }
   // terre et voisins
   const bow = S.toWorld(b, SPEC.L / 2, 0);
   if (depthAt(bow.x, bow.y) < 1.8) once('ground', 15, () => { b.u *= -0.3; add('Talonnage près de la plage', -15); });
   for (const n of ANCHORED) if (Math.hypot(b.x - n.x, b.y - n.y) < (SPEC.L + n.L) / 2) once('n' + n.x, 15, () => { b.u *= -0.3; add('Contact avec un bateau au mouillage', -20); });
-  if (tow && st.step === 1 && dist() < 3 && sog(b) > 0.6) once('ram', 10, () => add('Vous heurtez le voilier en panne', -15));
+  if (tow && st.step === 1 && MODE === 'remorquage' && dist() < 3 && sog(b) > 0.6) once('ram', 10, () => add('Vous heurtez le voilier en panne', -15));
   if (MODE === 'mouillage') {
     if (st.step === 2) { if (b.u < -0.15 && st.anchor) { const d = Math.hypot(bow.x - st.anchor.x, bow.y - st.anchor.y); if (d > b.lines[0].rest * 0.85) { st.step = 3; msg('Chaîne filée. Maintenant, faites tête', 'good'); task(); } } }
     if (st.step === 3 && b.lines[0]) {
@@ -233,7 +272,7 @@ function sim(dt) {
       if (Math.abs(g) > 0.05) once('neutral', 30, () => msg('Point mort pour vérifier la tenue'));
       else { st.watch += dt; if (st.watch > 60) { if (st.drag < 6) add('Ancre qui tient : alignements stables', 0); finish(); } }
     }
-  } else {
+  } else if (MODE === 'remorquage') {
     if (st.step === 3) {
       if (sog(b) > 5.5 * KN) once('v5', 15, () => add('Plus de 5 nœuds en remorque : la remorque et les taquets souffrent', -5));
       if (Math.hypot(tow.x - PORT.x, tow.y - PORT.y) < 60) { st.delivered = true; st.step = 4; msg('À l\u2019entrée du port : ralentissez avant de larguer', 'good'); task(); }
@@ -249,6 +288,7 @@ function ui(g) {
   $('iSpd').textContent = fmt(sog(b) / KN) + ' nd';
   const bow = S.toWorld(b, SPEC.L / 2, 0); $('iDep').textContent = fmt(depthAt(bow.x, bow.y)) + ' m';
   if (MODE === 'mouillage') { $('lX').textContent = 'Chaîne'; $('iX').textContent = st.chain ? st.chain + ' m' : '–'; }
+  else if (MODE === 'couple') { $('lX').textContent = 'Remorqué'; $('iX').textContent = st.raft ? 'à couple' : fmt(Math.hypot(b.x - tow.x, b.y - tow.y), 0) + ' m'; }
   else { $('lX').textContent = 'Remorque'; $('iX').textContent = st.lineLen ? st.lineLen + ' m' : fmt(dist(), 0) + ' m'; }
   $('iScore').textContent = score;
   $('gasO').textContent = Math.abs(g) < 0.05 ? 'Point mort' : (g > 0 ? 'AV ' : 'AR ') + Math.round(Math.abs(g) * 100) + ' %';
@@ -278,7 +318,7 @@ function draw() {
   cx.fillStyle = '#e8d5a2'; cx.beginPath(); for (let sx = 0; sx <= W; sx += 10) { const wx = b.x + (sx - W / 2 + 125) / z, [, py] = T(wx, shore(wx)); sx ? cx.lineTo(sx, py) : cx.moveTo(sx, py); } cx.lineTo(W, H + 10); cx.lineTo(0, H + 10); cx.fill();
   // voisins au mouillage et leurs cercles d'évitage
   for (const n of ANCHORED) { const [x, y] = T(n.x, n.y); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.setLineDash([4, 6]); cx.beginPath(); cx.arc(x, y, (n.chain + n.L * 0.5) * z, 0, 7); cx.stroke(); cx.setLineDash([]); const o = { x: n.x + Math.sin((WIND_FROM + 180) * D) * n.chain * 0.7, y: n.y + Math.cos((WIND_FROM + 180) * D) * n.chain * 0.7, psi: WIND_FROM * D }; hull(o, S.MONO38, '#40525a', z, T); }
-  if (MODE === 'remorquage') { const [x, y] = T(PORT.x, PORT.y); cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.arc(x, y, 60 * z, 0, 7); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#c2187a'; cx.font = '700 13px Barlow'; cx.textAlign = 'center'; cx.fillText('Entrée du port', x, y); }
+  if (TOWING) { const [x, y] = T(PORT.x, PORT.y); cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.arc(x, y, 60 * z, 0, 7); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#c2187a'; cx.font = '700 13px Barlow'; cx.textAlign = 'center'; cx.fillText('Entrée du port', x, y); }
   // chaîne / remorque
   if (b.lines[0]) { const p = S.toWorld(b, b.lines[0].bx, 0), [x1, y1] = T(p.x, p.y), [x2, y2] = T(b.lines[0].ax, b.lines[0].ay); cx.strokeStyle = MODE === 'mouillage' ? '#30424a' : '#f0c070'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); if (MODE === 'mouillage') { cx.fillStyle = '#30424a'; cx.beginPath(); cx.arc(x2, y2, 4, 0, 7); cx.fill(); } }
   if (tow) hull(tow, S.MONO25, '#d1392b', z, T);
@@ -296,6 +336,7 @@ addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.
 addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
 $('briefBody').innerHTML = MODE === 'mouillage'
   ? '<h2>Mouillage en baie · ' + NAMES[BK] + ' <span class="paid">Capt\u2019n</span></h2><p>Vent de ' + WS + ' nœuds qui descend de la côte, trois voisins déjà mouillés.</p><ol><li>Repérez le <b>sable</b> (clair), loin de l\u2019<b>herbier</b> (vert) et des <b>cercles d\u2019évitage</b> des voisins.</li><li>Arrivez <b>face au vent</b>, presque arrêté, et mouillez.</li><li>Choisissez la chaîne : <b>3 fois le fond</b> au minimum, <b>5 fois</b> par vent frais.</li><li><b>Mouillez en culant</b> : reculez doucement pendant que la chaîne file.</li><li><b>Faites tête</b> : marche arrière franche quelques secondes pour crocher l\u2019ancre.</li><li>Point mort et surveillez une minute : l\u2019ancre doit tenir.</li></ol><div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Entrer dans la baie</button></div>'
+  : MODE === 'couple' ? '<h2>Remorquage à couple · ' + NAMES[BK] + ' <span class="paid">Capt\u2019n</span></h2><p>Le même voilier en panne, mais cette fois pour le rentrer dans un espace étroit : on le prend à couple.</p><ol><li>Venez le long de son bord, <b>parallèle</b>, à moins de 3 m, presque arrêté.</li><li>Amarrez-le à couple : pare-battages, <b>garde avant, garde arrière</b> et traversières, <b>votre arrière en retrait du sien</b> pour garder hélice et safran dégagés.</li><li>Avancez à <b>3 nœuds au plus</b>. L\u2019ensemble tire du côté du remorqué : compensez à la barre.</li><li>À l\u2019entrée du port, arrêtez l\u2019ensemble avant de larguer.</li></ol><div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Partir</button></div>'
   : '<h2>Remorquage en flèche · ' + NAMES[BK] + ' <span class="paid">Capt\u2019n</span></h2><p>Un voilier de 25 pieds est en panne de moteur et dérive dans la baie. Vous le remorquez jusqu\u2019à l\u2019entrée du port.</p><ol><li>Approchez <b>par le vent</b> du voilier, lentement, à moins de 10 m.</li><li>Passez la remorque et choisissez sa <b>longueur</b> : assez longue pour amortir.</li><li>Démarrez <b>doucement</b>, sans à-coup, puis <b>5 nœuds au plus</b>.</li><li>À l\u2019arrivée, <b>ralentissez progressivement</b> : le remorqué garde son erre et peut vous rattraper.</li><li>Larguez la remorque quand il est presque arrêté.</li></ol><div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Partir</button></div>';
 $('bGo').onclick = () => { reset(); $('brief').hidden = true; paused = false; };
 $('bAgain').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };

@@ -197,7 +197,7 @@ const EX = [
   ...['roue', 'franche', 'cata', 'horsbord'].map(b => ({ id: 'mouillage-' + b, name: 'Mouillage en baie au moteur', boats: [b], href: 'baie.html?ex=mouillage&boat=' + b, note: 'Sable ou herbier, évitage, chaîne, mouiller en culant, faire tête' })),
   { id: 'coffre', name: 'Prise de coffre', boats: ['cata', 'roue', 'franche'], soon: true },
   ...['cata', 'roue', 'horsbord'].map(b => ({ id: 'remorquage-' + b, name: 'Remorquage en flèche d\u2019un voilier en panne', boats: [b], href: 'baie.html?ex=remorquage&boat=' + b, note: 'Approche au vent, longueur de remorque, 5 nœuds, ralentir avant de larguer' })),
-  { id: 'remorquage-couple', name: 'Remorquage à couple', boats: ['cata', 'roue', 'horsbord'], soon: true },
+  ...['cata', 'roue', 'horsbord'].map(b => ({ id: 'couple-' + b, name: 'Remorquage à couple', boats: [b], href: 'baie.html?ex=couple&boat=' + b, note: 'Bord à bord, gardes et traversières, arrière en retrait, 3 nœuds' })),
   ...['roue', 'franche'].map(b => ({ id: 'homvoile-' + b, name: 'Homme à la mer sous voiles', boats: [b], href: 'hom.html?voile=1&boat=' + b, note: 'Arrêt rapide, retour au près, bout au vent ; moteur seulement bouts à bord' })),
   { id: 'prise-ris-1', name: 'Prise de ris en mer', boats: ['roue'], href: 'ris.html', note: 'Vent qui forcit, gréement courant au roof' },
   { id: 'ris-franche', name: 'Prise de ris à la barre franche', boats: ['franche'], soon: true },
