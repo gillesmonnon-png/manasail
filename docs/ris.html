@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ManaSail · Prise de ris</title>
+<meta name="claude:search" content="Simulateur de prise de ris en mer sur un voilier monocoque de 38 pieds : le vent forcit, il faut réduire la grand-voile en manœuvrant un à un la drisse, les bosses d'amure et d'empointure, la balancine, le hale-bas et les écoutes depuis le cockpit. Physique de voile avec gîte, vent apparent et ardeur, score et débriefing. Entraînement à la croisière et aux brevets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un poste de barre au près dans la brise, concentré, sans décor.
+   IDEA: le roof d'un croiseur : rangées de bloqueurs, winchs, et la grand-voile qu'on voit au-dessus.
+   PICTURE: la vue cockpit avec chaque bout et le profil de la GV qui réagit en direct.
+   COLOUR and TYPE: bleu nuit de pont, cordages colorés comme à bord, magenta ManaSail ; Barlow, chiffres condensés.
+   LAYOUT: vue au choix à gauche (cockpit, bateau, carte), instruments et barre à droite ; empilé en portrait. */
+:root{--deck:#0f1c24;--deck2:#172833;--edge:#2a3d49;--ink:#eaf2f5;--quiet:#8fa9b5;--pink:#c2187a;--teal:#0a8f8f;--ok:#2f9e5b;--warn:#e0a019;--bad:#d1392b;--sea:#cfe5ee;--sea2:#bcd9e6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--deck);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px;color:inherit}
+button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100vh;height:100dvh}
+.stage{position:relative;overflow:hidden;background:var(--deck2)}
+.top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:4;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font:700 18px/1 'Barlow Condensed';background:#0f1c24d9;padding:8px 10px;border-radius:10px;margin-right:auto}
+.brand small{display:block;font:500 12px Barlow;color:var(--quiet);margin-top:3px}
+.seg{display:flex;background:#0f1c24e6;border-radius:12px;padding:3px}
+.seg button{background:none;color:#cfe0e6;min-height:40px;padding:0 12px;font-weight:600}
+.seg button[aria-pressed=true]{background:#e9f3f5;color:#10232c}
+.icon{background:#0f1c24e6;font-weight:600}
+.icon[aria-pressed=true]{background:#5d4a12;color:#ffd36a}
+.view{position:absolute;inset:0}
+.view[hidden]{display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#132028f0;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;max-width:min(560px,92%);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
+.toast.on{opacity:1}.toast.bad{background:#a52a1ff0}.toast.good{background:#1f7a46f0}
+.mission{position:absolute;left:10px;bottom:10px;max-width:min(470px,60%);background:#0f1c24e6;border-radius:12px;padding:10px 14px;font-size:15px;z-index:4}
+.mission b{display:block;font:600 12px Barlow;color:#8fb3bf}
+</style>
+<div class="app">
+<main class="stage">
+  <div class="top">
+    <div class="brand">ManaSail<small>Prise de ris · Monocoque 38 pi</small></div>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="vCock" aria-pressed="true">Cockpit</button><button id="vBoat" aria-pressed="false">Bateau</button><button id="vMap" aria-pressed="false">Carte</button>
+    </div>
+    <button class="icon toPort" hidden>Ponton</button>
+    <button class="icon" id="btnVhf" aria-pressed="false">VHF</button>
+    <button class="icon" id="btnPause">Pause</button>
+  </div>
+
+<style>
+.cock{padding:66px 12px 96px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;height:100%;overflow-y:auto}
+.profile{background:linear-gradient(#9fc8dc,#cfe5ee);border-radius:14px;height:170px;position:relative;overflow:hidden}
+.profile canvas{position:absolute;inset:0;width:100%;height:100%}
+.roof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.col{display:grid;gap:8px;align-content:start}
+.col h3{margin:0;font:600 12.5px Barlow;color:var(--quiet);display:flex;justify-content:space-between}
+.line{background:#0b151b;border:1px solid var(--edge);border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.line .nm{font-weight:700;display:flex;align-items:center;gap:8px;font-size:15px}
+.line .rope{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px #0006}
+.line .st{font-size:12.5px;color:var(--quiet);grid-column:1/-1;margin-top:-4px;min-height:1.2em}
+.line .st.warn{color:#ffcf7a}
+.bar{grid-column:1/-1;height:8px;background:#1d2c35;border-radius:5px;position:relative;overflow:visible}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#3f7f95,#6fc3d6)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd36a}
+.btns{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px}
+.btns button{min-height:44px;font-weight:700;font-size:14px;padding:0 8px;touch-action:none}
+.clutch{background:#3a2a10;color:#ffd36a;width:84px}
+.clutch.open{background:#24384a;color:#cfe0e6}
+.clutch.na{visibility:hidden}
+.ease{background:#2a3740}.trim{background:#1f4f5e}
+.ease.on{background:#7a3d10}.trim.on{background:#127a7a}
+.line.blocked{border-color:#a5641a}
+.line.running{border-color:var(--bad);animation:shake .3s infinite}
+@keyframes shake{50%{transform:translateX(2px)}}
+@media (max-width:760px){.roof{grid-template-columns:1fr}}
+</style>
+  <div class="view" id="viewCock">
+    <div class="cock">
+      <div class="profile"><canvas id="pf"></canvas></div>
+      <div class="roof">
+        <div class="col" id="colBd"><h3><span>Roof bâbord</span><span>winch bâbord</span></h3></div>
+        <div class="col" id="colTd"><h3><span>Roof tribord et cockpit</span><span>winchs</span></h3></div>
+      </div>
+    </div>
+  </div>
+  <div class="view" id="viewCanvas" hidden><canvas id="cv"></canvas></div>
+
+<style>
+.vhf{position:absolute;right:10px;top:62px;width:min(360px,calc(100% - 20px));background:linear-gradient(#1b1f22,#121517);border:1px solid #33393e;border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 14px 34px #0009;z-index:5}
+.vhf[hidden]{display:none}
+.vlcd{background:linear-gradient(#d6c27a,#bfa95c);color:#1f1a08;border-radius:10px;padding:6px 10px;font-family:'Share Tech Mono',monospace;display:flex;gap:12px;align-items:center}
+.vlcd b{font-size:44px;font-weight:400;line-height:.9}
+.vlog{max-height:200px;overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:5px}
+.vlog div{background:#1e2428;border-radius:8px;padding:6px 8px;border-left:3px solid #49b7d8}
+</style>
+  <div class="vhf" id="vhf" hidden>
+    <div class="vlcd"><b id="vCh">16</b><span id="vMsg">VEILLE CANAL 16 · DW</span></div>
+    <div class="vlog" id="vLog"><div style="border-left-color:#555">Aucun message reçu</div></div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="mission"><b>Mission</b><span id="task">Vous remontez au près, tribord amures. Restez attentif à la météo.</span></div>
+</main>
+
+<style>
+.panel{background:#0b151b;display:flex;flex-direction:column;gap:10px;padding:12px;overflow-y:auto}
+.inst{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dial{background:#06101a;border:1px solid var(--edge);border-radius:12px;padding:7px 10px}
+.dial span{display:block;font:600 11.5px Barlow;color:var(--quiet)}
+.dial strong{font:600 28px/1.1 'Barlow Condensed';font-variant-numeric:tabular-nums;white-space:nowrap}
+.dial em{font:500 13px Barlow;font-style:normal;color:var(--quiet);margin-left:3px}
+.dial.warn strong{color:#ffcf7a}.dial.bad strong{color:#ff8d82}
+.heel{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.heel canvas{width:120px;height:66px}
+.block{background:#13222b;border-radius:14px;padding:10px}
+.block h3{margin:0 0 8px;font:600 13px Barlow;color:var(--quiet);display:flex;justify-content:space-between}
+.helm{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
+#wheel{width:110px;height:110px;touch-action:none}
+.pilot{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pilot button{background:#24384a;font-weight:600;font-size:14px}
+.pilot .wide{grid-column:1/-1}
+.pilot button.on{background:var(--teal);color:#fff}
+.score{display:flex;justify-content:space-between;font:600 13px Barlow;color:var(--quiet)}
+.score b{color:var(--ink);font:600 20px 'Barlow Condensed'}
+@media (max-width:900px),(orientation:portrait){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+  .panel{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  .panel .inst{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:560px){.panel{grid-template-columns:1fr}}
+</style>
+<aside class="panel" aria-label="Instruments et barre">
+  <div class="inst">
+    <div class="dial"><span>Vitesse</span><strong id="iSog">0,0</strong><em>nd</em></div>
+    <div class="dial"><span>Cap compas</span><strong id="iHdg">000</strong><em>°</em></div>
+    <div class="dial"><span>Vent apparent</span><strong id="iAws">0</strong><em id="iAwa">nd</em></div>
+    <div class="dial"><span>Vent réel</span><strong id="iTws">0</strong><em>nd</em></div>
+    <div class="dial heel" id="dHeel"><canvas id="heelCv" width="240" height="132"></canvas><div><span>Gîte</span><strong id="iHeel">0</strong><em>°</em></div></div>
+  </div>
+  <div class="block">
+    <h3>Barre <span id="iRud">0°</span></h3>
+    <div class="helm">
+      <svg id="wheel" viewBox="-60 -60 120 120" aria-label="Barre à roue"><g id="wheelG" stroke="#cfe0e6" fill="none" stroke-linecap="round"><circle r="50" stroke-width="7"/><circle r="9" stroke-width="5"/><path d="M0-9V-50M0 9V50M-9 0H-50M9 0H50M-6-6L-35-35M6 6L35 35M6-6L35-35M-6 6L-35 35" stroke-width="4"/><circle cy="-50" r="5" fill="#c2187a" stroke="none"/></g></svg>
+      <div class="pilot">
+        <button class="wide" id="pOn">Pilote : non</button>
+        <button id="pM">−5°</button><button id="pP">+5°</button>
+        <button class="wide" id="pC">Barre au centre</button>
+      </div>
+    </div>
+  </div>
+  <div class="block">
+    <div class="score"><span>Score en cours</span><b id="iScore">100</b></div>
+    <div class="score" style="margin-top:4px"><span>Grand-voile</span><b id="iMain" style="font-size:16px">pleine</b></div>
+  </div>
+</aside>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#05090cd9;display:grid;place-items:center;padding:16px;z-index:10;overflow-y:auto}
+.ov[hidden]{display:none}
+.card{background:#f6f9fa;color:#10232c;border-radius:18px;max-width:880px;width:100%;padding:clamp(18px,3vw,28px);max-height:calc(100dvh - 32px);overflow-y:auto}
+.card h2{font:700 34px/1.05 'Barlow Condensed';margin:0 0 6px;text-wrap:balance}
+.card p.lead{margin:0 0 16px;color:#4c6470;max-width:64ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.card h4{margin:0 0 8px;font:600 14px Barlow;color:#0a6f70}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #dde7ea;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#0a8f8f;margin-top:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:#e3edf0;color:#10232c;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{background:#0a8f8f;color:#fff}
+details{margin-top:12px;background:#e9f1f3;border-radius:12px;padding:10px 14px}
+details summary{font-weight:600;cursor:pointer;min-height:32px}
+details ol{margin:8px 0 0;padding-left:22px}details li{margin:5px 0}
+.go{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap;align-items:center}
+.primary{background:#c2187a;color:#fff;font-weight:700;font-size:17px;padding:0 24px}
+.ghost{background:#e3edf0;color:#10232c;font-weight:600}
+.stars{font-size:40px;letter-spacing:4px;color:#d99a12}
+.big{font:700 64px/1 'Barlow Condensed'}
+.events{list-style:none;padding:0;margin:10px 0}
+.events li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #dde7ea;font-size:15px}
+.events b{white-space:nowrap}.neg{color:#b02b1f}.pos{color:#1f7a46}
+.note{font-size:13px;color:#4c6470}
+</style>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Prise de ris en mer</h2>
+    <p class="lead">Vous remontez au près par 14 nœuds sur un croiseur de 38 pieds, grand-voile haute et génois déroulé. Le vent va forcir. Réduisez la toile à temps, depuis le cockpit, sans casse ni départ au lof.</p>
+    <div class="grid2">
+      <div>
+        <h4>Préparation</h4>
+        <label class="check"><input type="checkbox" id="p1">Gilets et longes capelés, équipage prévenu de la manœuvre</label>
+        <label class="check"><input type="checkbox" id="p2">Bosses de ris claires, sans nœud, prêtes à border</label>
+        <label class="check"><input type="checkbox" id="p3">Rôles répartis : un barreur (ou le pilote), un équipier au roof</label>
+        <div class="chips">
+          <button class="chip" id="tLoad" aria-pressed="false">Bateau chargé</button>
+          <button class="chip" id="tHard" aria-pressed="false">Coup de vent plus fort (26 nd)</button>
+        </div>
+      </div>
+      <div>
+        <h4>La manœuvre</h4>
+        <details open><summary>Prendre un ris, étape par étape</summary><ol>
+          <li>Se mettre au près, pilote engagé ou barreur au cap.</li>
+          <li>Choquer l'écoute de GV pour déventer la voile.</li>
+          <li>Choquer le hale-bas.</li>
+          <li>Reprendre la balancine : elle tiendra la bôme.</li>
+          <li>Choquer la drisse jusqu'à la marque du ris.</li>
+          <li>Border la bosse d'amure du ris.</li>
+          <li>Réétarquer la drisse.</li>
+          <li>Border la bosse d'empointure.</li>
+          <li>Relâcher la balancine, reprendre le hale-bas, border l'écoute.</li>
+        </ol></details>
+        <p class="note">Bloqueur : on peut toujours border à travers un bloqueur fermé, mais pour choquer il faut l'ouvrir. Un bloqueur ouvert sur un bout chargé, sans le tenir, et le bout file.</p>
+      </div>
+    </div>
+    <div class="go"><button class="primary" id="btnGo">Larguer, cap au près</button></div>
+  </div>
+</div>
+<div class="ov" id="debrief" hidden>
+  <div class="card">
+    <div class="grid2">
+      <div><h2 id="dTitle">Ris pris</h2><div class="stars" id="dStars"></div><div class="big" id="dScore"></div><p class="lead" id="dSub"></p></div>
+      <div><h4>Ce qui s'est passé</h4><ul class="events" id="dEvents"></ul><h4>Pour la prochaine fois</h4><ul id="dTips"></ul></div>
+    </div>
+    <div class="go"><button class="ghost toPort" hidden>Retour au ponton</button><button class="primary" id="btnRetry">Recommencer</button></div>
+  </div>
+</div>
+<script>// ManaSail — physique voile d'un monocoque de croisière 38 pieds et gréement courant (prise de ris).
+// Repère monde : x = Est, y = Nord (m). Cap psi : 0 = Nord, sens horaire.
+// Repère bateau : x avant, y tribord. Moment N > 0 = rotation vers tribord.
+// AWA > 0 : vent apparent venant de tribord (tribord amures, voiles à bâbord).
+const Sail = (() => {
+  const KN = 0.514444, DEG = Math.PI / 180, RHO_AIR = 1.225, RHO_W = 1025, G = 9.81;
+
+  const MONO38 = {
+    name: 'Monocoque 38 pi',
+    L: 11.5, B: 3.99, draft: 1.9,
+    massLight: 7400, massLoaded: 8800,
+    mainArea: 30, genoaArea: 33,
+    reefFactor: [1, 0.72, 0.55],     // surface de GV : pleine, ris 1, ris 2
+    reefMark: [1, 0.84, 0.68],      // hauteur de drisse à la marque de chaque ris
+    zCE: 6.6,                        // hauteur du centre de voilure, pleine toile (m)
+    GM: 0.95,                         // hauteur métacentrique (m)
+    rudderX: -4.6, kRudder: 830, rudderMax: 35 * DEG,
+    kKeel: 3600, cy: 3000, cr: 160000, crLin: 22000,
+    mainX: -0.4, genoaX: 1.5,        // position des centres de poussée / centre de dérive
+  };
+
+  // ---------- vent ----------
+  function windVector(fromDeg, kn) { const a = fromDeg * DEG, s = kn * KN; return { x: -Math.sin(a) * s, y: -Math.cos(a) * s }; }
+
+  // ---------- bateau ----------
+  function makeYacht(spec, o = {}) {
+    const m = o.loaded ? spec.massLoaded : spec.massLight;
+    return {
+      spec, mass: m, mx: m * 1.08, my: m * 1.5, Iz: m * Math.pow(0.25 * spec.L, 2) * 1.3,
+      Ix: m * 4.1, // inertie en roulis : période propre d'environ 4 s
+      x: o.x ?? 0, y: o.y ?? 0, psi: (o.headingDeg ?? 0) * DEG, u: o.u ?? 0, v: 0, r: 0,
+      heel: 0, heelRate: 0,
+      // gréement courant (0..1)
+      ln: {
+        drisse: 1,      // drisse de GV : 1 = envoyée en tête de mât
+        balancine: 0,   // 0 = molle, 1 = reprise (tient la bôme)
+        halebas: 0.8,   // 0 = choqué, 1 = étarqué
+        r1a: 0, r1e: 0, // ris 1 : bosse d'amure, bosse d'empointure
+        r2a: 0, r2e: 0, // ris 2
+        ecouteGV: 0.85, // 1 = bordée à fond (bôme dans l'axe)
+        ecouteGe: 0.85, // écoute de génois sous le vent
+        enrouleur: 0,   // 0 = génois déroulé, 1 = roulé
+      },
+      boomDrop: 0,      // 0 = bôme à sa place, 1 = tombée sur le bimini
+      luffTight: true,  // guindant étarqué (drisse reprise sur la marque)
+    };
+  }
+  const fwd = p => ({ x: Math.sin(p), y: Math.cos(p) });
+  const stb = p => ({ x: Math.cos(p), y: -Math.sin(p) });
+  function groundVel(b) { const f = fwd(b.psi), s = stb(b.psi); return { x: f.x * b.u + s.x * b.v, y: f.y * b.u + s.y * b.v }; }
+
+  // ---------- état de la grand-voile ----------
+  // Renvoie le niveau de ris pris (0, 1, 2), le facteur de surface, la hauteur du centre de voilure
+  // et la qualité de forme (voile mal établie = moins de portance, plus de traînée).
+  function mainState(b) {
+    const S = b.spec, L = b.ln;
+    let reef = 0;
+    if (L.r2a > 0.97 && L.r2e > 0.97) reef = 2; else if (L.r1a > 0.97 && L.r1e > 0.97) reef = 1;
+    const mark = S.reefMark[reef];
+    const hoist = Math.min(L.drisse, mark) / mark;          // part du guindant envoyée
+    let quality = b.luffTight ? 1 : 0.7;                    // guindant mou : voile poche
+    if (reef === 0 && L.drisse < 0.985) quality = Math.min(quality, 0.55);
+    if (L.balancine > 0.6) quality *= 0.85;                 // balancine étarquée : chute ouverte
+    if (L.halebas < 0.3) quality *= 0.9;
+    if (b.boomDrop > 0.3) quality *= 0.5;
+    const area = S.mainArea * S.reefFactor[reef] * hoist;
+    return { reef, area, quality, zCE: S.zCE * (0.6 + 0.4 * S.reefFactor[reef]) * (0.6 + 0.4 * hoist) };
+  }
+
+  // Coefficients d'une voile selon l'incidence (degrés)
+  function coeffs(alpha, clMax, aOpt) {
+    if (alpha <= 0) return { cl: 0, cd: 0.12, flog: true };               // voile qui faseye
+    if (alpha <= aOpt) { const cl = clMax * alpha / aOpt; return { cl, cd: 0.03 + 0.07 * cl * cl, flog: alpha < 4 }; }
+    const cl = Math.max(0.7, clMax - (alpha - aOpt) * 0.012);             // décrochage progressif
+    const s = Math.sin((alpha - aOpt) * DEG);
+    return { cl, cd: 0.03 + 0.07 * cl * cl + 1.15 * s * s, stall: true };
+  }
+
+  // Angle des voiles par rapport à l'axe (degrés), selon les écoutes
+  const boomAngle = b => 3 + 82 * (1 - b.ln.ecouteGV);
+  const genoaAngle = b => 9 + 75 * (1 - b.ln.ecouteGe);
+
+  // ---------- forces ----------
+  function forces(b, ctrl, env, t) {
+    const S = b.spec;
+    let X = 0, Y = 0, N = 0, Ysails = 0;
+    const add = (fx, fy, px, py) => { X += fx; Y += fy; N += px * fy - py * fx; };
+
+    // vent apparent
+    const tws = env.tws(t), w = windVector(env.twd, tws);
+    const g = groundVel(b), f = fwd(b.psi), s = stb(b.psi);
+    const ax = w.x - g.x, ay = w.y - g.y;
+    const vax = ax * f.x + ay * f.y, vay = ax * s.x + ay * s.y;
+    const Va = Math.hypot(vax, vay) || 1e-6;
+    const awa = Math.atan2(-vay, -vax) / DEG;  // d'où vient le vent apparent, + = tribord
+    const side = awa >= 0 ? 1 : -1;             // amure : +1 tribord amures
+    const cosH = Math.cos(b.heel);
+    const q = 0.5 * RHO_AIR * Va * Va * cosH * cosH;
+    const fl = { x: vax / Va, y: vay / Va };
+    const yOff = -side * Math.abs(Math.sin(b.heel)) * 0.6; // centre de voilure déporté sous le vent par la gîte (par m de hauteur)
+    // Force d'une voile : portance perpendiculaire à l'écoulement, du côté de la normale à la corde, + traînée.
+    const sailForce = (deltaDeg, area, c) => {
+      const d = deltaDeg * DEG, ch = { x: -Math.cos(d), y: -side * Math.sin(d) };
+      let n = { x: -ch.y, y: ch.x }; if (n.x * fl.x + n.y * fl.y < 0) n = { x: -n.x, y: -n.y };
+      const k = n.x * fl.x + n.y * fl.y; let l = { x: n.x - k * fl.x, y: n.y - k * fl.y }; const ll = Math.hypot(l.x, l.y) || 1; l = { x: l.x / ll, y: l.y / ll };
+      const L = q * area * c.cl, D = q * area * c.cd;
+      return { x: L * l.x + D * fl.x, y: L * l.y + D * fl.y };
+    };
+
+    const ms = mainState(b), absA = Math.abs(awa);
+    // grand-voile : si la bôme est plus ouverte que le vent, la voile faseye
+    const aMain = absA - boomAngle(b);
+    const cm = coeffs(aMain, 1.3 * ms.quality, 17);
+    if (ms.quality < 0.6) cm.cd *= 1.4;
+    const fm = sailForce(Math.min(boomAngle(b), absA), ms.area, cm);
+    add(fm.x, fm.y, S.mainX, yOff * ms.zCE); Ysails += fm.y;
+    // génois
+    const gArea = S.genoaArea * (1 - b.ln.enrouleur);
+    const aGen = absA - genoaAngle(b);
+    const cg = coeffs(aGen, 1.45, 20);
+    const fg = sailForce(Math.min(genoaAngle(b), absA), gArea, cg);
+    add(fg.x, fg.y, S.genoaX, yOff * S.zCE * 0.85); Ysails += fg.y;
+    const zSail = (ms.area * ms.zCE + gArea * S.zCE * 0.85) / Math.max(1, ms.area + gArea);
+
+    // carène : résistance qui monte fort vers la vitesse de coque (~7,8 nd)
+    const u = b.u;
+    X += -Math.sign(u) * (95 * u * u + 6.5 * u * u * u * u) - 60 * u;
+    // quille : portance contre la dérive
+    Y += -S.kKeel * Math.abs(u) * b.v - S.cy * b.v * Math.abs(b.v) - 800 * b.v;
+    N += -S.cr * b.r * Math.abs(b.r) - S.crLin * b.r;
+    // safran : perd son efficacité à forte gîte (il sort de l'eau)
+    const delta = ctrl.rudder * S.rudderMax;
+    const vt = b.v + b.r * S.rudderX, Vr = Math.max(Math.abs(u), 0.3);
+    const vent = b.heel * side > 0 ? 1 : 1; // même effet sur les deux amures
+    const heelDeg = Math.abs(b.heel) / DEG;
+    const grip = heelDeg < 26 ? 1 : Math.max(0.15, 1 - (heelDeg - 26) / 14);
+    const aoa = Math.max(-0.45, Math.min(0.45, delta + Math.atan2(vt, Vr) * Math.sign(u || 1)));
+    add(0, -S.kRudder * u * Math.abs(u) * aoa * grip * vent, S.rudderX, 0);
+
+    // moment de gîte (positif = vers tribord) et couple de redressement
+    const Mheel = -Ysails * zSail * cosH; // force sous le vent (bâbord) → gîte à bâbord (négative)
+    const phi = b.heel, Mright = b.mass * G * S.GM * Math.sin(phi) * (1 + 0.6 * Math.sin(phi) * Math.sin(phi));
+
+    return { X, Y, N, Mheel: -Mheel, Mright, awa, aws: Va / KN, tws, side, aMain, aGen, cm, cg, ms, gArea, Ysails };
+  }
+
+  function step(b, ctrl, env, t, dt) {
+    const F = forces(b, ctrl, env, t);
+    b.u += dt * (F.X + b.my * b.v * b.r) / b.mx;
+    b.v += dt * (F.Y - b.mx * b.u * b.r) / b.my;
+    b.r += dt * F.N / b.Iz;
+    b.psi += b.r * dt;
+    // roulis : la gîte se fait du côté sous le vent
+    const cRoll = 2 * 0.55 * Math.sqrt(b.mass * G * b.spec.GM * b.Ix);
+    b.heelRate += dt * (F.Mheel - F.Mright - cRoll * b.heelRate) / b.Ix;
+    b.heel += b.heelRate * dt;
+    b.heel = Math.max(-80 * DEG, Math.min(80 * DEG, b.heel));
+    const gv = groundVel(b); b.x += gv.x * dt; b.y += gv.y * dt;
+    return F;
+  }
+
+  // ---------- gréement courant ----------
+  // Bouts manœuvrables : où ils sont, s'ils passent dans un bloqueur, et leur vitesse au winch.
+  const LINES = {
+    drisse:    { label: 'Drisse de GV', side: 'bd', clutch: true, rate: 0.09 },
+    r1a:       { label: 'Ris 1 · amure', side: 'bd', clutch: true, rate: 0.35 },
+    r1e:       { label: 'Ris 1 · empointure', side: 'bd', clutch: true, rate: 0.22 },
+    r2a:       { label: 'Ris 2 · amure', side: 'bd', clutch: true, rate: 0.35 },
+    r2e:       { label: 'Ris 2 · empointure', side: 'bd', clutch: true, rate: 0.2 },
+    balancine: { label: 'Balancine', side: 'td', clutch: true, rate: 0.5 },
+    halebas:   { label: 'Hale-bas', side: 'td', clutch: true, rate: 0.45 },
+    enrouleur: { label: 'Bosse d\u2019enrouleur', side: 'td', clutch: true, rate: 0.18 },
+    ecouteGV:  { label: 'Écoute de GV', side: 'ck', clutch: false, rate: 0.3 },
+    ecouteGe:  { label: 'Écoute de génois', side: 'ck', clutch: false, rate: 0.28 },
+  };
+
+  // Charge d'un bout (0 = libre, 1 = très chargé) : sert à savoir s'il « file » quand on ouvre le bloqueur
+  // et si le winch peut le reprendre.
+  function load(b, name, F) {
+    const L = b.ln, sailing = F && F.cm && !F.cm.flog ? Math.min(1, F.aws / 25) : 0.1;
+    switch (name) {
+      case 'drisse': return L.drisse > 0.05 ? 0.4 + 0.6 * sailing : 0;
+      case 'r1a': case 'r2a': return L[name] > 0.5 ? 0.6 : 0.1;
+      case 'r1e': case 'r2e': return L[name] > 0.5 ? 0.8 * sailing + 0.2 : 0.1;
+      case 'balancine': return L.balancine > 0.5 && L.drisse < 0.98 ? 0.7 : 0.1;
+      case 'halebas': return L.halebas * 0.6;
+      case 'enrouleur': return L.enrouleur > 0.05 ? 0.3 + 0.5 * Math.min(1, F ? F.aws / 25 : 0) : 0;
+      default: return 0.5;
+    }
+  }
+
+  // Une action sur un bout pendant dt. action : 'in' (border), 'out' (choquer) ou null.
+  // clutchOpen : le bloqueur est ouvert. Renvoie { blocked, why, events }.
+  function workLine(b, name, action, clutchOpen, F, dt) {
+    const S = b.spec, L = b.ln, def = LINES[name], ev = [];
+    const awaAbs = F ? Math.abs(F.awa) : 40;
+    let rate = def.rate * dt;
+    const res = { blocked: false, why: '', events: ev };
+    const block = why => { res.blocked = true; res.why = why; };
+
+    // bloqueur ouvert sans tenir le bout : il file s'il est chargé
+    if (def.clutch && clutchOpen && action !== 'out' && action !== 'in') {
+      const ld = load(b, name, F);
+      b.idle = b.idle || {}; b.idle[name] = (b.idle[name] || 0) + dt;
+      if (ld > 0.35 && b.idle[name] > 1.2) { // un instant pour prendre le bout en main, puis il file
+        const before = L[name];
+        L[name] = Math.max(0, L[name] - 0.6 * ld * dt);
+        if (before > 0.05 && L[name] <= before - 0.0001) res.running = true;
+      }
+      return res;
+    }
+    if (b.idle) b.idle[name] = 0;
+    if (!action) return res;
+    if (action === 'out' && def.clutch && !clutchOpen) { block('Ouvrez le bloqueur pour choquer'); return res; }
+
+    switch (name) {
+      case 'drisse': {
+        if (action === 'out') {
+          if (awaAbs > 105) { block('Grand-voile plaquée sur les barres de flèche : remontez au près pour l\u2019affaler'); break; }
+          if (F && !F.cm.flog && F.aMain > 6 && L.ecouteGV > 0.45) { block('La grand-voile porte : choquez l\u2019écoute de GV pour la déventer'); break; }
+          L.drisse = Math.max(0, L.drisse - rate);
+          b.luffTight = false;
+        } else {
+          const reef = L.r2a > 0.97 ? 2 : L.r1a > 0.97 ? 1 : 0, mark = S.reefMark[reef];
+          if (L.drisse >= mark - 0.003) { L.drisse = mark; if (!b.luffTight) { b.luffTight = true; ev.push({ ok: true, txt: 'Guindant étarqué sur la marque' + (reef ? ' du ris ' + reef : '') }); } block('Drisse étarquée'); break; }
+          if (L.halebas > 0.75 && reef === 0 && L.drisse > 0.9) rate *= 0.4; // hale-bas dur : ça force
+          L.drisse = Math.min(mark, L.drisse + rate);
+        }
+        break;
+      }
+      case 'r1a': case 'r2a': {
+        const k = name[1], mark = S.reefMark[+k];
+        if (action === 'in') {
+          if (L.drisse > mark + 0.025) { block('Choquez la drisse jusqu\u2019à la marque du ris ' + k + ' avant de border l\u2019amure'); break; }
+          L[name] = Math.min(1, L[name] + rate);
+        } else L[name] = Math.max(0, L[name] - rate);
+        break;
+      }
+      case 'r1e': case 'r2e': {
+        const k = name[1], mark = S.reefMark[+k];
+        if (action === 'in') {
+          if (L.drisse > mark + 0.025) { block('Le guindant est trop haut : l\u2019empointure ne descend pas'); break; }
+          if (L['r' + k + 'a'] < 0.97 && !b['warnE' + k]) { b['warnE' + k] = true; ev.push({ pts: -5, txt: 'Empointure du ris ' + k + ' bordée avant l\u2019amure : le guindant n\u2019est pas tenu' }); }
+          if (F && !F.cm.flog && L.ecouteGV > 0.6) rate *= 0.35; // écoute bordée : l'empointure force
+          L[name] = Math.min(1, L[name] + rate);
+        } else L[name] = Math.max(0, L[name] - rate);
+        break;
+      }
+      case 'balancine': {
+        if (action === 'in') {
+          if (L.halebas > 0.5) { block('Le hale-bas retient la bôme : choquez-le avant de reprendre la balancine'); break; }
+          L.balancine = Math.min(1, L.balancine + rate);
+        } else L.balancine = Math.max(0, L.balancine - rate);
+        break;
+      }
+      case 'halebas': {
+        if (action === 'in') {
+          if (L.balancine > 0.6) { block('La balancine tient la bôme : choquez-la avant d\u2019étarquer le hale-bas'); break; }
+          L.halebas = Math.min(1, L.halebas + rate);
+        } else L.halebas = Math.max(0, L.halebas - rate);
+        break;
+      }
+      case 'enrouleur': {
+        if (action === 'in') {
+          if (L.ecouteGe > 0.6 && awaAbs < 100) { rate *= 0.25; res.why = 'Génois bordé : choquez un peu l\u2019écoute pour enrouler'; }
+          L.enrouleur = Math.min(0.85, L.enrouleur + rate);
+        } else L.enrouleur = Math.max(0, L.enrouleur - rate); // on déroule en bordant l'écoute
+        break;
+      }
+      case 'ecouteGV': case 'ecouteGe': {
+        L[name] = Math.max(0, Math.min(1, L[name] + (action === 'in' ? rate : -rate) * (action === 'in' && F && F.aws > 18 ? 0.6 : 1)));
+        break;
+      }
+    }
+    return res;
+  }
+
+  // La bôme tombe si la drisse est choquée sans balancine pour la tenir.
+  function boomPhysics(b, dt) {
+    const L = b.ln, ev = [];
+    const unsupported = L.drisse < 0.975 && L.balancine < 0.55 && !(L.r1e > 0.9 || L.r2e > 0.9);
+    const target = unsupported ? Math.min(1, (0.975 - L.drisse) * 12) : 0;
+    const before = b.boomDrop;
+    b.boomDrop += (target - b.boomDrop) * Math.min(1, dt * 3);
+    if (before < 0.5 && b.boomDrop >= 0.5) ev.push({ pts: -15, txt: 'La bôme est tombée sur le bimini : reprenez la balancine avant de choquer la drisse' });
+    return ev;
+  }
+
+  return { KN, DEG, MONO38, LINES, windVector, makeYacht, forces, step, mainState, boomAngle, genoaAngle, groundVel, workLine, boomPhysics, load };
+})();
+if (typeof module !== 'undefined') module.exports = Sail;
+</script>
+<script>{
+const S = Sail, $ = id => document.getElementById(id);
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const DEG = S.DEG, KN = S.KN;
+
+// ---------- scénario ----------
+const TWD = 225; // vent de sud-ouest
+let cfg = { loaded: false, hard: false };
+function twsAt(t) {
+  const base = 14, peak = cfg.hard ? 24 : 20;
+  const k = Math.min(1, Math.max(0, (t - 35) / 45)), ramp = base + (peak - base) * k * k * (3 - 2 * k);
+  const gust = t > 55 ? Math.max(0, 0.6 * Math.sin(t * 0.23) + 0.4 * Math.sin(t * 0.61 + 1.1)) * (cfg.hard ? 5 : 4) : 0;
+  return ramp + gust;
+}
+
+// ---------- état ----------
+let b, env, t, paused = true, events, score, clutch, active, pilot, rudder, trail, flags, prep, done;
+const ROPE = { drisse: '#e9eef2', r1a: '#d23a2f', r1e: '#d23a2f', r2a: '#2f9e5b', r2e: '#2f9e5b', balancine: '#f0c419', halebas: '#3b6fd6', enrouleur: '#a368c9', ecouteGV: '#ffffff', ecouteGe: '#e67e22' };
+
+function newRun() {
+  b = S.makeYacht(S.MONO38, { headingDeg: 180, u: 3, loaded: cfg.loaded });
+  env = { twd: TWD, tws: twsAt };
+  t = 0; events = []; score = 100; trail = []; done = false;
+  clutch = {}; for (const k in S.LINES) clutch[k] = false;
+  active = null; pilot = { on: false, hdg: 180 }; rudder = 0;
+  flags = { last: {}, stable: 0, bulletin: false, heelT: 0 };
+  prep = ['p1', 'p2', 'p3'].map(id => $(id).checked);
+  const names = ['Gilets et longes non capelés', 'Bosses de ris non préparées', 'Rôles non répartis'];
+  prep.forEach((ok, i) => { if (!ok) addEvent(names[i], -5); });
+  // bateau à peu près équilibré au départ
+  for (let i = 0; i < 120 * 8; i++) { S.step(b, { rudder: pilotRudder() }, env, 0, 1 / 120); }
+  setTask('Vous remontez au près, tribord amures. Restez attentif à la météo.');
+  $('vLog').innerHTML = '<div style="border-left-color:#555">Aucun message reçu</div>';
+  $('iScore').textContent = score;
+  buildLines(); setPilot(true);
+}
+function addEvent(txt, pts) { events.push({ t, txt, pts }); score = Math.max(0, score + pts); $('iScore').textContent = score; }
+function setTask(s) { $('task').textContent = s; }
+let toastT; function toast(m, k = '') { const el = $('toast'); el.textContent = m; el.className = 'toast on ' + k; clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 3000); }
+function once(key, secs) { if (t - (flags.last[key] ?? -99) < secs) return false; flags.last[key] = t; return true; }
+
+// ---------- son ----------
+let actx = null;
+function beep(f = 880, d = 0.08, g = 0.06) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), a = actx.createGain(); o.frequency.value = f; a.gain.value = g; o.connect(a); a.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) {} }
+function speak(txt) { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.05; const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('fr')); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+
+// ---------- bouts ----------
+const ORDER = { bd: ['drisse', 'r1a', 'r1e', 'r2a', 'r2e'], td: ['balancine', 'halebas', 'enrouleur', 'ecouteGV', 'ecouteGe'] };
+function buildLines() {
+  for (const [col, names] of Object.entries(ORDER)) {
+    const box = $(col === 'bd' ? 'colBd' : 'colTd');
+    box.querySelectorAll('.line').forEach(e => e.remove());
+    for (const n of names) {
+      const d = S.LINES[n], el = document.createElement('div'); el.className = 'line'; el.id = 'L-' + n;
+      el.innerHTML = '<div class="nm"><span class="rope" style="background:' + ROPE[n] + '"></span>' + d.label + '</div><div class="ld"></div>' +
+        '<div class="bar"><i></i>' + (n === 'drisse' ? '<u style="left:' + (S.MONO38.reefMark[1] * 100) + '%"></u><u style="left:' + (S.MONO38.reefMark[2] * 100) + '%"></u>' : '') + '</div>' +
+        '<div class="st"></div><div class="btns"><button class="clutch' + (d.clutch ? '' : ' na') + '">Bloqué</button><button class="ease">◀ Choquer</button><button class="trim">Border ▶</button></div>';
+      box.append(el);
+      const [cb, eb, tb] = el.querySelectorAll('button');
+      cb.onclick = () => { clutch[n] = !clutch[n]; beep(clutch[n] ? 520 : 700, 0.05); renderLines(); };
+      for (const [btn, act] of [[eb, 'out'], [tb, 'in']]) {
+        btn.addEventListener('pointerdown', e => { btn.setPointerCapture(e.pointerId); active = { name: n, action: act }; btn.classList.add('on'); });
+        const up = () => { if (active && active.name === n) active = null; btn.classList.remove('on'); };
+        btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
+      }
+    }
+  }
+  renderLines();
+}
+const lineMsg = {};
+function status(n) {
+  const L = b.ln, M = S.MONO38;
+  switch (n) {
+    case 'drisse': return L.drisse > 0.985 ? 'GV en tête de mât' : Math.abs(L.drisse - M.reefMark[1]) < 0.02 ? 'sur la marque du ris 1' + (b.luffTight ? ', étarquée' : '') : Math.abs(L.drisse - M.reefMark[2]) < 0.02 ? 'sur la marque du ris 2' + (b.luffTight ? ', étarquée' : '') : L.drisse < 0.05 ? 'affalée' : 'choquée à ' + Math.round(L.drisse * 100) + ' %';
+    case 'r1a': case 'r2a': return L[n] > 0.97 ? 'amure crochetée' : L[n] > 0.02 ? 'en cours' : 'libre';
+    case 'r1e': case 'r2e': return L[n] > 0.97 ? 'empointure bordée' : L[n] > 0.02 ? 'en cours' : 'libre';
+    case 'balancine': return L.balancine > 0.6 ? 'reprise, elle tient la bôme' : 'molle';
+    case 'halebas': return L.halebas > 0.6 ? 'étarqué' : L.halebas < 0.2 ? 'choqué' : 'mi-tension';
+    case 'enrouleur': return L.enrouleur < 0.03 ? 'génois déroulé' : 'génois roulé à ' + Math.round(L.enrouleur * 100) + ' %';
+    case 'ecouteGV': return 'bôme à ' + Math.round(S.boomAngle(b)) + '° de l\u2019axe';
+    case 'ecouteGe': return 'génois à ' + Math.round(S.genoaAngle(b)) + '° de l\u2019axe';
+  }
+}
+function renderLines() {
+  for (const n in S.LINES) {
+    const el = $('L-' + n); if (!el) continue;
+    el.querySelector('.bar i').style.width = (b.ln[n] * 100) + '%';
+    const cb = el.querySelector('.clutch'); cb.textContent = clutch[n] ? 'Ouvert' : 'Bloqué'; cb.classList.toggle('open', clutch[n]);
+    const st = el.querySelector('.st'), m = lineMsg[n];
+    st.textContent = m && t - m.t < 2.5 ? m.txt : status(n); st.classList.toggle('warn', !!(m && t - m.t < 2.5));
+    el.classList.toggle('blocked', !!(m && t - m.t < 2.5)); el.classList.toggle('running', !!flags['run' + n] && t - flags['run' + n] < 0.6);
+  }
+}
+
+// ---------- pilote et barre ----------
+function pilotRudder() { if (!pilot || !pilot.on) return rudder; let e = (pilot.hdg * DEG - b.psi); e = Math.atan2(Math.sin(e), Math.cos(e)); return Math.max(-1, Math.min(1, 2.5 * e - 1.4 * b.r)); }
+function setPilot(on) { pilot.on = on; if (on) pilot.hdg = Math.round(((b.psi / DEG) % 360 + 360) % 360); $('pOn').textContent = on ? 'Pilote : cap ' + String(pilot.hdg).padStart(3, '0') + '°' : 'Pilote : non'; $('pOn').classList.toggle('on', on); }
+$('pOn').onclick = () => setPilot(!pilot.on);
+$('pM').onclick = () => { if (!pilot.on) setPilot(true); pilot.hdg = (pilot.hdg + 355) % 360; setPilot(true); };
+$('pP').onclick = () => { if (!pilot.on) setPilot(true); pilot.hdg = (pilot.hdg + 5) % 360; setPilot(true); };
+$('pC').onclick = () => { setPilot(false); rudder = 0; };
+const wheel = $('wheel'); let wS = null;
+wheel.addEventListener('pointerdown', e => { wheel.setPointerCapture(e.pointerId); if (pilot.on) setPilot(false); const r = wheel.getBoundingClientRect(); wS = { a: Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2), v: rudder, acc: 0 }; });
+wheel.addEventListener('pointermove', e => { if (!wS) return; const r = wheel.getBoundingClientRect(); const a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); let d = a - wS.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; wS.acc += d; wS.a = a; rudder = Math.max(-1, Math.min(1, wS.v + wS.acc / (3 * Math.PI))); });
+wheel.addEventListener('pointerup', () => wS = null);
+
+// ---------- boucle ----------
+let last = 0, acc = 0, uiAcc = 0, F = null;
+function loop(ts) {
+  const dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+  if (!paused && b) {
+    acc += dt;
+    while (acc >= 1 / 120) { F = S.step(b, { rudder: pilotRudder() }, env, t, 1 / 120); t += 1 / 120; acc -= 1 / 120; }
+    crewWork(dt); rules(dt);
+  }
+  if (b) { draw(); }
+  if ((uiAcc += dt) > 0.1) { uiAcc = 0; if (b) ui(); }
+  requestAnimationFrame(loop);
+}
+function crewWork(dt) {
+  if (!F) F = S.forces(b, { rudder: 0 }, env, t);
+  for (const n in S.LINES) {
+    const isActive = active && active.name === n;
+    const speed = (n[0] === 'r' && !prep[1]) ? 0.5 : 1; // bosses emmêlées : plus lent
+    const r = S.workLine(b, n, isActive ? active.action : null, clutch[n], F, dt * speed);
+    for (const e of r.events) { if (e.pts) { addEvent(e.txt, e.pts); toast(e.txt, 'bad'); beep(160, 0.25, 0.1); } else { toast(e.txt, 'good'); beep(990); } }
+    if (r.blocked && isActive && r.why && r.why !== 'Drisse étarquée') { lineMsg[n] = { t, txt: r.why }; if (once('why' + n, 2.5)) toast(r.why); }
+    if (r.why && !r.blocked && isActive) lineMsg[n] = { t, txt: r.why };
+    if (r.running) { flags['run' + n] = t; if (once('run' + n, 6)) { addEvent((S.LINES[n].label) + ' a filé : bloqueur ouvert sans tenir le bout', -5); toast(S.LINES[n].label + ' file ! Refermez le bloqueur', 'bad'); beep(200, 0.3, 0.12); } }
+  }
+  for (const e of S.boomPhysics(b, dt)) { addEvent(e.txt, e.pts); toast(e.txt, 'bad'); beep(120, 0.4, 0.14); }
+}
+function rules(dt) {
+  if (!F) return;
+  const heel = Math.abs(b.heel) / DEG, side = F.side;
+  // bulletin météo spécial à la VHF
+  if (!flags.bulletin && t > 20) {
+    flags.bulletin = true;
+    const txt = 'Sécurité, sécurité, sécurité. Bulletin météo spécial : vent de sud-ouest forcissant 5 à 6, rafales 7 dans l\u2019heure.';
+    const d = document.createElement('div'); d.textContent = 'Canal 16 · ' + txt; $('vLog').innerHTML = ''; $('vLog').append(d);
+    $('vMsg').textContent = 'RÉCEPTION · SÉCURITÉ'; $('btnVhf').setAttribute('aria-pressed', 'true'); $('vhf').hidden = false;
+    beep(1500, 0.15); setTimeout(() => beep(1500, 0.15), 250); speak(txt);
+    setTask('Avis de coup de vent : prenez un ris dans la grand-voile avant d\u2019être surtoilé, puis reprenez votre route au près.');
+    setTimeout(() => { $('vMsg').textContent = 'VEILLE CANAL 16 · DW'; $('vhf').hidden = true; $('btnVhf').setAttribute('aria-pressed', 'false'); }, 10000);
+  }
+  // gîte excessive et départ au lof
+  if (heel > 30) { flags.heelT += dt; if (flags.heelT > 2 && once('heel', 6)) { addEvent('Gîte excessive (' + Math.round(heel) + '°) : bateau surtoilé', -3); toast('Gîte ' + Math.round(heel) + '° : vous êtes surtoilé', 'bad'); } } else flags.heelT = 0;
+  if (heel > 28 && side * b.r / DEG > 4 && once('lof', 10)) { addEvent('Départ au lof : le safran a décroché', -8); toast('Départ au lof ! Le bateau remonte dans le vent', 'bad'); beep(140, 0.4, 0.12); }
+  // réussite : ris pris, gréement rangé, bateau tenu au près sans trop de gîte
+  const ms = S.mainState(b), L = b.ln;
+  const tidy = ms.reef >= 1 && b.luffTight && L.balancine < 0.3 && L.halebas > 0.5 && b.boomDrop < 0.3;
+  const sailing = heel < 25 && b.u > 2 && Math.abs(F.awa) < 70 && Math.abs(F.awa) > 20 && F.tws > 17;
+  if (tidy && sailing) flags.stable += dt; else flags.stable = 0;
+  if (tidy && !flags.tidyMsg) { flags.tidyMsg = true; toast('Ris ' + ms.reef + ' pris et gréement rangé : tenez le cap au près', 'good'); beep(1200); }
+  if (flags.stable > 10 && !done) finish();
+}
+function finish() {
+  done = true; paused = true;
+  const ms = S.mainState(b);
+  addEvent('Ris ' + ms.reef + ' pris, bateau tenu au près dans ' + Math.round(F.tws) + ' nœuds', 0);
+  const st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  $('dTitle').textContent = st >= 2 ? 'Ris pris proprement' : st ? 'Ris pris, mais avec des frayeurs' : 'Ris pris… dans la douleur';
+  $('dStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('dScore').textContent = score;
+  saveProgress('prise-ris-1', score, st);
+  $('dSub').textContent = 'points · ' + Math.floor(t / 60) + ' min ' + String(Math.round(t % 60)).padStart(2, '0') + ' s';
+  $('dEvents').innerHTML = '';
+  for (const e of events) { const li = document.createElement('li'), a = document.createElement('span'), x = document.createElement('b'); a.textContent = e.txt; x.textContent = e.pts ? e.pts : '✓'; x.className = e.pts < 0 ? 'neg' : 'pos'; li.append(a, x); $('dEvents').append(li); }
+  const has = s => events.some(e => e.txt.includes(s)), tips = [];
+  if (has('bôme')) tips.push('Toujours reprendre la balancine avant de choquer la drisse : c\u2019est elle qui tient la bôme.');
+  if (has('filé')) tips.push('Pour choquer un bout chargé, prenez-le au winch avant d\u2019ouvrir le bloqueur, et refermez dès que c\u2019est fait.');
+  if (has('Empointure')) tips.push('L\u2019amure d\u2019abord, puis on réétarque la drisse, et seulement ensuite l\u2019empointure.');
+  if (has('Gîte') || has('lof')) tips.push('On prend un ris quand on se pose la question : dès le bulletin, avant que la gîte ne dépasse 25°.');
+  if (prep.some(p => !p)) tips.push('Gilets, bosses claires et rôles répartis avant la manœuvre : c\u2019est ce qui la rend calme.');
+  if (!tips.length) tips.push('Propre. Essayez le coup de vent plus fort, ou enchaînez le ris 2 et un peu de génois roulé.');
+  $('dTips').innerHTML = ''; for (const s of tips) { const li = document.createElement('li'); li.textContent = s; $('dTips').append(li); }
+  $('debrief').hidden = false; beep(880, 0.12); setTimeout(() => beep(1320, 0.18), 150);
+}
+
+// ---------- affichage ----------
+function ui() {
+  if (!F) return;
+  const g = S.groundVel(b);
+  $('iSog').textContent = fmt(Math.hypot(g.x, g.y) / KN);
+  $('iHdg').textContent = String(Math.round(((b.psi / DEG) % 360 + 360) % 360)).padStart(3, '0');
+  $('iAws').textContent = fmt(F.aws, 0); $('iAwa').textContent = 'nd · ' + Math.round(Math.abs(F.awa)) + '° ' + (F.awa >= 0 ? 'Td' : 'Bd');
+  $('iTws').textContent = fmt(F.tws, 0);
+  const heel = Math.abs(b.heel) / DEG; $('iHeel').textContent = Math.round(heel);
+  $('dHeel').className = 'dial heel' + (heel > 30 ? ' bad' : heel > 25 ? ' warn' : '');
+  $('iRud').textContent = Math.round(Math.abs(pilotRudder() * 35)) + '° ' + (pilotRudder() > 0.02 ? 'Td' : pilotRudder() < -0.02 ? 'Bd' : '');
+  $('wheelG').setAttribute('transform', 'rotate(' + (pilotRudder() * 540) + ')');
+  const ms = S.mainState(b); $('iMain').textContent = ms.reef ? 'ris ' + ms.reef : b.ln.drisse > 0.985 ? 'pleine' : 'en cours de réduction';
+  renderLines(); drawHeel(heel);
+}
+function drawHeel(h) {
+  const c = $('heelCv'), x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H - 10, R = H - 22;
+  const arc = (a0, a1, col) => { x.strokeStyle = col; x.lineWidth = 12; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2 + a0 * DEG, -Math.PI / 2 + a1 * DEG); x.stroke(); };
+  arc(-45, -30, '#a3241a'); arc(-30, -25, '#b07c12'); arc(-25, 25, '#1f4f5e'); arc(25, 30, '#b07c12'); arc(30, 45, '#a3241a');
+  const a = (-90 + Math.max(-45, Math.min(45, b.heel / DEG))) * DEG;
+  x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4)); x.stroke();
+}
+
+// vue cockpit : profil de la grand-voile
+const pf = $('pf');
+function drawProfile() {
+  const r = pf.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  if (pf.width !== Math.round(r.width * dpr)) { pf.width = Math.round(r.width * dpr); pf.height = Math.round(r.height * dpr); }
+  const x = pf.getContext('2d'), W = r.width, H = r.height; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+  const L = b.ln, M = S.MONO38, base = H - 26, mastX = W * 0.42, top = 12, mh = base - 18 - top;
+  // mer et coque
+  x.fillStyle = '#3f7f95'; x.fillRect(0, base + 8, W, H);
+  x.fillStyle = '#f4f6f6'; x.beginPath(); x.moveTo(W * 0.18, base - 4); x.lineTo(W * 0.82, base - 4); x.lineTo(W * 0.76, base + 12); x.lineTo(W * 0.24, base + 12); x.closePath(); x.fill();
+  // mât et bôme
+  const gooseY = base - 18, boomLen = W * 0.3, drop = b.boomDrop * 26;
+  x.strokeStyle = '#2a3d49'; x.lineWidth = 4; x.beginPath(); x.moveTo(mastX, base - 4); x.lineTo(mastX, top); x.stroke();
+  const clewX = mastX + boomLen, clewY = gooseY + drop;
+  x.lineWidth = 5; x.beginPath(); x.moveTo(mastX, gooseY); x.lineTo(clewX, clewY); x.stroke();
+  // balancine et hale-bas
+  x.lineWidth = 1.5; x.strokeStyle = L.balancine > 0.6 ? ROPE.balancine : 'rgba(240,196,25,.35)'; x.setLineDash(L.balancine > 0.6 ? [] : [4, 4]);
+  x.beginPath(); x.moveTo(mastX, top); x.lineTo(clewX, clewY); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = L.halebas > 0.5 ? ROPE.halebas : 'rgba(59,111,214,.4)'; x.beginPath(); x.moveTo(mastX, base - 6); x.lineTo(mastX + boomLen * 0.3, gooseY + drop * 0.3); x.stroke();
+  // grand-voile : la têtière monte avec la drisse, le point d'amure descend avec la bosse d'amure
+  const reef = S.mainState(b).reef, headY = gooseY - mh * L.drisse + (top - top);
+  const tackDown = Math.max(L.r1a, reef === 2 ? 1 : 0) > 0.97 ? M.reefMark[1] : 1;
+  const sailBottom = gooseY;
+  x.fillStyle = 'rgba(255,255,255,.92)'; x.strokeStyle = '#b8c7cd'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(mastX + 2, Math.max(top, headY)); x.quadraticCurveTo(mastX + boomLen * 0.75, (headY + clewY) / 2, clewX - 2, clewY - 2); x.lineTo(mastX + 2, sailBottom); x.closePath(); x.fill(); x.stroke();
+  // bandes de ris (sur la voile, à hauteur relative à la têtière)
+  for (const k of [1, 2]) {
+    const yk = gooseY - mh * (L.drisse - M.reefMark[k]) * 1.0;
+    if (yk > sailBottom - 1) continue;
+    const taken = (k === 1 && L.r1a > 0.97 && L.r1e > 0.97) || (k === 2 && L.r2a > 0.97 && L.r2e > 0.97);
+    x.strokeStyle = k === 1 ? ROPE.r1a : ROPE.r2a; x.lineWidth = taken ? 3 : 1.5; x.setLineDash(taken ? [] : [3, 3]);
+    x.beginPath(); x.moveTo(mastX + 2, yk); x.lineTo(mastX + boomLen * 0.92, yk + (clewY - gooseY) * 0.9); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#10232c'; x.font = '600 11px Barlow'; x.fillText('ris ' + k, mastX - 30, yk + 4);
+  }
+  // marques de drisse sur le mât
+  x.fillStyle = '#ffd36a'; for (const k of [1, 2]) { const ym = gooseY - mh * (M.reefMark[k]); x.fillRect(mastX - 7, ym - 1, 14, 2); }
+  x.fillStyle = '#10232c'; x.font = '600 12px Barlow';
+  x.fillText(b.boomDrop > 0.4 ? 'Bôme tombée !' : reef ? 'Ris ' + reef + ' pris' : L.drisse > 0.985 ? 'GV haute' : 'GV en cours de réduction', 12, 20);
+  x.fillText('Génois ' + (L.enrouleur < 0.03 ? 'déroulé' : 'roulé ' + Math.round(L.enrouleur * 100) + ' %'), 12, 36);
+}
+
+// vues bateau et carte
+const cv = $('cv'), cx = cv.getContext('2d'); let W = 0, H = 0, DPR = 1, view = 'cock';
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; }
+new ResizeObserver(resize).observe(cv);
+function arrow(x1, y1, x2, y2, c, w) { const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.max(8, w * 2.8); cx.strokeStyle = c; cx.fillStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2 - Math.cos(a) * hl * 0.6, y2 - Math.sin(a) * hl * 0.6); cx.stroke(); cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45)); cx.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); cx.closePath(); cx.fill(); }
+function draw() {
+  if (view === 'cock') { drawProfile(); return; }
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.fillStyle = '#cfe5ee'; cx.fillRect(0, 0, W, H);
+  const s = view === 'boat' ? Math.min(W, H) / 30 : 1.6;
+  const X = x => W / 2 + (x - b.x) * s, Y = y => H / 2 - (y - b.y) * s;
+  // risées : traits de vent qui défilent
+  const w = S.windVector(TWD, 1), tw = env.tws(t);
+  cx.strokeStyle = tw > 17 ? 'rgba(16,35,44,.22)' : 'rgba(16,35,44,.12)'; cx.lineWidth = 1.5;
+  for (let i = 0; i < 70; i++) {
+    const px = ((i * 137.5 + (b.x * s) * 0 + t * w.x * 25 * (tw / 14)) % (W + 80) + W + 80) % (W + 80) - 40;
+    const py = ((i * 61.3 - t * w.y * 25 * (tw / 14)) % (H + 80) + H + 80) % (H + 80) - 40;
+    cx.beginPath(); cx.moveTo(px, py); cx.lineTo(px + w.x * 18, py - w.y * 18); cx.stroke();
+  }
+  if (view === 'map') {
+    if (t % 1 < 0.02) { trail.push({ x: b.x, y: b.y }); if (trail.length > 300) trail.shift(); }
+    cx.fillStyle = 'rgba(255,255,255,.7)'; for (const p of trail) { cx.beginPath(); cx.arc(X(p.x), Y(p.y), 1.6, 0, 7); cx.fill(); }
+    // bouée cardinale ouest au loin, au vent
+    const bx = -900, by = -2400; cx.fillStyle = '#f2c230'; cx.beginPath(); cx.arc(X(bx), Y(by), 7, 0, 7); cx.fill(); cx.fillStyle = '#111'; cx.fillRect(X(bx) - 7, Y(by) - 2, 14, 4);
+  }
+  // bateau
+  const Lp = S.MONO38.L * s, Bp = S.MONO38.B * s;
+  cx.save(); cx.translate(X(b.x), Y(b.y)); cx.rotate(b.psi);
+  cx.fillStyle = '#fff'; cx.strokeStyle = '#0a6f70'; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(0, -Lp / 2); cx.bezierCurveTo(Bp * 0.55, -Lp * 0.22, Bp * 0.52, Lp * 0.3, Bp * 0.4, Lp / 2); cx.lineTo(-Bp * 0.4, Lp / 2); cx.bezierCurveTo(-Bp * 0.52, Lp * 0.3, -Bp * 0.55, -Lp * 0.22, 0, -Lp / 2); cx.closePath(); cx.fill(); cx.stroke();
+  cx.fillStyle = '#dbe8ea'; cx.fillRect(-Bp * 0.28, Lp * 0.08, Bp * 0.56, Lp * 0.32);
+  if (F) {
+    const side = F.side, lee = -side; // côté sous le vent (x écran)
+    const telltale = c => c.flog ? '#d1392b' : c.stall ? '#e0a019' : '#2f9e5b';
+    // génois : du point d'amure (étrave) vers le point d'écoute
+    const ga = Math.min(S.genoaAngle(b), Math.abs(F.awa)) * DEG, gl = 5.2 * s * (1 - b.ln.enrouleur * 0.8);
+    cx.strokeStyle = '#f4f8fa'; cx.lineWidth = Math.max(3, 0.3 * s); cx.beginPath(); cx.moveTo(0, -Lp / 2); cx.quadraticCurveTo(lee * Math.sin(ga) * gl * 0.7 + lee * 0.5 * s, -Lp / 2 + Math.cos(ga) * gl * 0.5, lee * Math.sin(ga) * gl, -Lp / 2 + Math.cos(ga) * gl); cx.stroke();
+    cx.fillStyle = telltale(F.cg); cx.beginPath(); cx.arc(lee * Math.sin(ga) * gl * 0.45, -Lp / 2 + Math.cos(ga) * gl * 0.42, Math.max(3, 0.25 * s), 0, 7); cx.fill();
+    // grand-voile sur la bôme
+    const mx0 = -Lp * 0.12, ba = Math.min(S.boomAngle(b), Math.abs(F.awa)) * DEG, bl = 4.4 * s;
+    cx.strokeStyle = '#33505e'; cx.lineWidth = Math.max(3, 0.25 * s); cx.beginPath(); cx.moveTo(0, mx0); cx.lineTo(lee * Math.sin(ba) * bl, mx0 + Math.cos(ba) * bl); cx.stroke();
+    const area = S.mainState(b).area / S.MONO38.mainArea;
+    cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.lineWidth = Math.max(2, 0.45 * s * area); cx.beginPath(); cx.moveTo(0, mx0); cx.quadraticCurveTo(lee * (Math.sin(ba) * bl * 0.5 + 0.5 * s), mx0 + Math.cos(ba) * bl * 0.5, lee * Math.sin(ba) * bl, mx0 + Math.cos(ba) * bl); cx.stroke();
+    cx.fillStyle = telltale(F.cm); cx.beginPath(); cx.arc(lee * Math.sin(ba) * bl, mx0 + Math.cos(ba) * bl, Math.max(3, 0.25 * s), 0, 7); cx.fill();
+    cx.fillStyle = '#0a3d3d'; cx.beginPath(); cx.arc(0, mx0, Math.max(3, 0.2 * s), 0, 7); cx.fill();
+  }
+  cx.restore();
+  // rose : vent réel et apparent
+  const ox = 70, oy = 130, R = 40;
+  cx.fillStyle = 'rgba(15,28,36,.85)'; cx.beginPath(); cx.roundRect(ox - 52, oy - 52, 270, 104, 12); cx.fill();
+  const a = Math.atan2(w.x, w.y);
+  arrow(ox - Math.sin(a) * R, oy + Math.cos(a) * R, ox + Math.sin(a) * R * 0.6, oy - Math.cos(a) * R * 0.6, '#9fd8ff', 3);
+  cx.fillStyle = '#e9f3f5'; cx.font = '600 15px Barlow'; cx.fillText('Vent réel ' + Math.round(tw) + ' nd SO', ox + 54, oy - 12);
+  cx.fillStyle = '#8fa9b5'; cx.font = '500 13px Barlow'; cx.fillText(F ? 'Apparent ' + Math.round(F.aws) + ' nd à ' + Math.round(Math.abs(F.awa)) + '°' : '', ox + 54, oy + 8);
+  cx.fillText('Penons : vert ok, rouge faseye', ox + 54, oy + 28);
+}
+
+
+// ---------- progression vers le port d'attache ----------
+function saveProgress(id, sc, st) {
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[id] || {}; if (!o.best || sc > o.best) p[id] = { best: sc, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+}
+const onSite = /github\.io$|manaquestexperience\.com$|^localhost$/.test(location.hostname);
+for (const el of document.querySelectorAll('.toPort')) { el.hidden = !onSite; el.onclick = () => { location.href = 'index.html'; }; }
+
+// ---------- vues, briefing ----------
+function setView(v) {
+  view = v; for (const [id, k] of [['vCock', 'cock'], ['vBoat', 'boat'], ['vMap', 'map']]) $(id).setAttribute('aria-pressed', v === k);
+  $('viewCock').hidden = v !== 'cock'; $('viewCanvas').hidden = v === 'cock'; if (v !== 'cock') resize();
+}
+$('vCock').onclick = () => setView('cock'); $('vBoat').onclick = () => setView('boat'); $('vMap').onclick = () => setView('map');
+$('btnVhf').onclick = () => { const o = $('vhf').hidden; $('vhf').hidden = !o; $('btnVhf').setAttribute('aria-pressed', o); };
+$('btnPause').onclick = () => { if (!$('brief').hidden || done) return; paused = !paused; $('btnPause').textContent = paused ? 'Reprendre' : 'Pause'; };
+$('tLoad').onclick = () => { cfg.loaded = !cfg.loaded; $('tLoad').setAttribute('aria-pressed', cfg.loaded); };
+$('tHard').onclick = () => { cfg.hard = !cfg.hard; $('tHard').setAttribute('aria-pressed', cfg.hard); };
+function start() { newRun(); $('brief').hidden = true; $('debrief').hidden = true; paused = false; $('btnPause').textContent = 'Pause'; beep(660, 0.06); }
+$('btnGo').onclick = start; $('btnRetry').onclick = start;
+newRun(); requestAnimationFrame(loop);
+window.__reef = { get b() { return b; }, get F() { return F; }, state: () => ({ t, score, events, done, clutch, tws: F && F.tws }), setTime: v => { t = v; } };
+}
+</script>
+</body>
+</html>

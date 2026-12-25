@@ -161,6 +161,7 @@ function finish() {
   const st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
   $('dTitle').textContent = st >= 2 ? 'Ris pris proprement' : st ? 'Ris pris, mais avec des frayeurs' : 'Ris pris… dans la douleur';
   $('dStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('dScore').textContent = score;
+  saveProgress('prise-ris-1', score, st);
   $('dSub').textContent = 'points · ' + Math.floor(t / 60) + ' min ' + String(Math.round(t % 60)).padStart(2, '0') + ' s';
   $('dEvents').innerHTML = '';
   for (const e of events) { const li = document.createElement('li'), a = document.createElement('span'), x = document.createElement('b'); a.textContent = e.txt; x.textContent = e.pts ? e.pts : '✓'; x.className = e.pts < 0 ? 'neg' : 'pos'; li.append(a, x); $('dEvents').append(li); }
@@ -296,6 +297,14 @@ function draw() {
   cx.fillStyle = '#8fa9b5'; cx.font = '500 13px Barlow'; cx.fillText(F ? 'Apparent ' + Math.round(F.aws) + ' nd à ' + Math.round(Math.abs(F.awa)) + '°' : '', ox + 54, oy + 8);
   cx.fillText('Penons : vert ok, rouge faseye', ox + 54, oy + 28);
 }
+
+
+// ---------- progression vers le port d'attache ----------
+function saveProgress(id, sc, st) {
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[id] || {}; if (!o.best || sc > o.best) p[id] = { best: sc, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+}
+const onSite = /github\.io$|manaquestexperience\.com$|^localhost$/.test(location.hostname);
+for (const el of document.querySelectorAll('.toPort')) { el.hidden = !onSite; el.onclick = () => { location.href = 'index.html'; }; }
 
 // ---------- vues, briefing ----------
 function setView(v) {

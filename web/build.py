@@ -13,3 +13,11 @@ t = t.replace('/*SAIL*/', (r/'reef/sail.js').read_text().replace('</script', '<\
 t = t.replace('/*APP*/', (r/'reef/app.js').read_text().replace('</script', '<\\/script'))
 (r/'dist/reef.html').write_text(t)
 print(len(t), 'octets (prise de ris)')
+
+# Site GitHub Pages : port d'attache + exercices + VHF
+import shutil
+d = r.parent/'docs'
+shutil.copy(r/'hub/index.html', d/'index.html')
+shutil.copy(r/'dist/index.html', d/'amarrage.html')
+shutil.copy(r/'dist/reef.html', d/'ris.html')
+print('docs/ : index.html, amarrage.html, ris.html')

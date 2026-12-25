@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Port d'attache</title>
+<meta name="claude:search" content="Écran d'accueil de ManaSail sous la forme d'un port vu du dessus : on touche la capitainerie, les douanes, le bureau des autorités, l'armateur, le yacht-club ou les fanaux d'entrée pour ouvrir chaque partie de la plateforme, et le ponton montre le profil du capitaine et la progression bateau par bateau sur les catways. Plateforme de formation nautique avec simulateurs de manœuvres et de VHF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un port de plaisance au petit matin, accueillant, clair comme une carte de rade.
+   IDEA: le plan illustré du port, comme celui affiché à la capitainerie, où chaque bâtiment est une porte.
+   PICTURE: le port vu du dessus : quai et bâtiments, ponton ManaSail et ses catways, digues et fanaux d'entrée.
+   COLOUR and TYPE: eau de rade turquoise, quai sable, toits colorés, magenta ManaSail ; Barlow et Barlow Condensed.
+   LAYOUT: le plan en grand, la fiche du lieu choisi à droite (sous le plan sur téléphone). */
+:root{color-scheme:light dark;--water:light-dark(#9fd2df,#16485a);--water2:light-dark(#86c4d4,#123c4b);--sea:light-dark(#5aa9c2,#0f3442);--land:light-dark(#efe4c4,#3b372b);--quay:light-dark(#d8c9a2,#57503e);--deck:light-dark(#b08955,#7c6240);--ink:light-dark(#10232c,#e8f1f4);--quiet:light-dark(#4c6470,#9db3bd);--paper:light-dark(#f8fbfc,#14232b);--line:light-dark(#d9e5e9,#2a3d47);--pink:#c2187a;--teal:#0a8f8f;--ok:#2f9e5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px}
+button:focus-visible,a:focus-visible,.hot:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.head{display:flex;align-items:center;gap:14px;padding:12px max(2vw,14px);flex-wrap:wrap}
+.head h1{font:700 30px/1 'Barlow Condensed';margin:0}
+.head h1 small{display:block;font:500 14px Barlow;color:var(--quiet);margin-top:4px}
+.capt{margin-left:auto;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--paper) 80%,var(--water));border:1px solid var(--line);border-radius:14px;padding:6px 12px 6px 6px;color:var(--ink);min-height:52px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font:700 17px Barlow}
+.capt b{display:block;font-size:15px;line-height:1.1}.capt span{font-size:13px;color:var(--quiet)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:0 max(2vw,14px) 18px}
+.mapbox{position:relative;border-radius:18px;overflow:hidden;background:var(--sea);align-self:start}
+.mapbox svg{display:block;width:100%;height:auto}
+.hot{cursor:pointer}
+.hot:hover .lift,.hot.sel .lift{filter:brightness(1.12)}
+.hot.sel .ring{stroke:var(--pink);stroke-width:4}
+.lbl{font:600 15px Barlow;fill:#10232c}
+.lbl2{font:500 12.5px Barlow;fill:#3a4e57}
+.soon{font:600 11px Barlow;fill:#7a5a00}
+@keyframes blinkR{0%,60%{opacity:1}61%,100%{opacity:.25}}
+.fanal{animation:blinkR 4s infinite}
+.fanal.g{animation-delay:2s}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}}
+</style>
+<header class="head">
+  <h1>ManaSail<small>Port d'attache</small></h1>
+  <button class="capt" id="capt"><span class="avatar" id="av">C</span><span><b id="cName">Capt'n</b><span id="cGrade">Mousse · 0 point</span></span></button>
+</header>
+
+<div class="wrap">
+  <div class="mapbox">
+    <svg id="map" viewBox="0 0 1000 590" role="img" aria-label="Plan du port d'attache ManaSail">
+      <defs>
+        <pattern id="planks" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="var(--deck)"/><path d="M0 0H12" stroke="#00000022"/></pattern>
+        <filter id="sh" x="-10%" y="-10%" width="130%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>
+      </defs>
+      <!-- mer, bassin, terre -->
+      <rect width="1000" height="590" fill="var(--sea)"/>
+      <rect y="0" width="1000" height="480" fill="var(--water)"/>
+      <path d="M0 0H1000V150H0Z" fill="var(--land)"/>
+      <rect y="140" width="1000" height="22" fill="var(--quay)"/>
+      <g stroke="var(--water2)" stroke-width="1.5" fill="none" opacity=".7"><path d="M40 230q30-8 60 0t60 0"/><path d="M820 380q30-8 60 0t60 0"/><path d="M120 420q30-8 60 0t60 0"/><path d="M640 610q30-8 60 0t60 0"/><path d="M200 590q30-8 60 0t60 0"/></g>
+      <!-- digues et entrée -->
+      <path d="M0 470H430V492H0Z" fill="var(--quay)"/><path d="M570 470H1000V492H570Z" fill="var(--quay)"/>
+      <path d="M0 492H430" stroke="#8b7d5a" stroke-width="3"/><path d="M570 492H1000" stroke="#8b7d5a" stroke-width="3"/>
+
+      <!-- bâtiments sur le quai -->
+      <g class="hot" data-k="capitainerie" tabindex="0" role="button" aria-label="Capitainerie">
+        <g class="lift" filter="url(#sh)"><rect x="40" y="58" width="120" height="78" rx="6" fill="#f6f1e6"/><rect x="40" y="58" width="120" height="20" rx="6" fill="#2b6f8f"/><rect x="128" y="22" width="26" height="46" fill="#f6f1e6" stroke="#2b6f8f" stroke-width="3"/><rect x="124" y="16" width="34" height="10" fill="#2b6f8f"/><path d="M141 16V2" stroke="#444"/><path d="M141 2L158 7L141 12Z" fill="#c2187a"/></g>
+        <rect class="ring" x="36" y="10" width="128" height="130" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="100" y="108" text-anchor="middle">Capitainerie</text>
+      </g>
+      <g class="hot" data-k="douanes" tabindex="0" role="button" aria-label="Poste des douanes">
+        <g class="lift" filter="url(#sh)"><rect x="190" y="70" width="110" height="66" rx="6" fill="#f3efe7"/><rect x="190" y="70" width="110" height="18" rx="6" fill="#3d5a80"/><path d="M200 120h90" stroke="#3d5a80" stroke-width="3" stroke-dasharray="8 6"/></g>
+        <rect class="ring" x="186" y="64" width="118" height="76" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="245" y="112" text-anchor="middle">Douanes</text>
+      </g>
+      <g class="hot" data-k="autorites" tabindex="0" role="button" aria-label="Bureau des autorités">
+        <g class="lift" filter="url(#sh)"><rect x="330" y="50" width="130" height="86" rx="6" fill="#f5f2ea"/><path d="M325 58L395 30L465 58Z" fill="#6b4f2b"/><g fill="#c9bfa8"><rect x="345" y="70" width="8" height="54"/><rect x="371" y="70" width="8" height="54"/><rect x="411" y="70" width="8" height="54"/><rect x="437" y="70" width="8" height="54"/></g></g>
+        <rect class="ring" x="322" y="24" width="146" height="116" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="395" y="102" text-anchor="middle">Autorités</text>
+      </g>
+      <g class="hot" data-k="armateur" tabindex="0" role="button" aria-label="Bureau de l'armateur">
+        <g class="lift" filter="url(#sh)"><rect x="490" y="64" width="120" height="72" rx="6" fill="#f7f3ec"/><rect x="490" y="64" width="120" height="18" rx="6" fill="#0a8f8f"/><rect x="505" y="96" width="30" height="22" fill="#cfe9ea"/><rect x="565" y="96" width="30" height="22" fill="#cfe9ea"/></g>
+        <rect class="ring" x="486" y="60" width="128" height="80" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="550" y="114" text-anchor="middle">Armateur</text>
+      </g>
+      <g class="hot" data-k="yachtclub" tabindex="0" role="button" aria-label="Yacht-club">
+        <g class="lift" filter="url(#sh)"><rect x="640" y="56" width="140" height="80" rx="6" fill="#fbf7ef"/><rect x="640" y="56" width="140" height="20" rx="6" fill="#b2393e"/><path d="M800 136V28" stroke="#555" stroke-width="2"/><path d="M800 30L826 38L800 46Z" fill="#1f5fa8"/><path d="M800 50L820 56L800 62Z" fill="#e8b51f"/></g>
+        <rect class="ring" x="636" y="24" width="196" height="116" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="710" y="110" text-anchor="middle">Yacht-club</text>
+      </g>
+      <g class="hot" data-k="bourse" tabindex="0" role="button" aria-label="Bourse aux bateaux">
+        <g class="lift" filter="url(#sh)"><rect x="850" y="70" width="120" height="66" rx="6" fill="#f3eee4"/><rect x="850" y="70" width="120" height="18" rx="6" fill="#8a6d1f"/><path d="M870 122l14-18 12 10 12-16 14 24" stroke="#8a6d1f" stroke-width="3" fill="none"/></g>
+        <rect class="ring" x="846" y="64" width="128" height="76" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="910" y="134" text-anchor="middle" style="font-size:13.5px">Bourse aux bateaux</text>
+      </g>
+
+      <!-- ponton ManaSail -->
+      <rect x="490" y="162" width="20" height="66" fill="url(#planks)"/>
+      <rect x="130" y="222" width="760" height="24" rx="4" fill="url(#planks)" filter="url(#sh)"/>
+      <text class="lbl" x="880" y="239" text-anchor="end" style="fill:#fff;font-size:13px;letter-spacing:.04em">PONTON MANASAIL</text>
+      <g class="hot" data-k="capitaine" tabindex="0" role="button" aria-label="Le capitaine : profil">
+        <g class="lift" filter="url(#sh)"><rect x="60" y="208" width="78" height="52" rx="8" fill="#c2187a"/><circle cx="99" cy="228" r="9" fill="#fff"/><path d="M84 254q15-16 30 0" fill="#fff"/></g>
+        <rect class="ring" x="56" y="204" width="86" height="60" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="99" y="280" text-anchor="middle" style="fill:#fff">Capitaine</text>
+      </g>
+      <g id="catways"></g>
+
+      <!-- fanaux d'entrée : rouge à bâbord, vert à tribord en entrant -->
+      <g class="hot" data-k="feux" tabindex="0" role="button" aria-label="Fanal bâbord : feux, marques et signaux sonores">
+        <g class="lift"><rect x="418" y="446" width="24" height="44" rx="3" fill="#d1392b"/><circle class="fanal" cx="430" cy="440" r="9" fill="#ff5a4d"/></g>
+        <rect class="ring" x="404" y="426" width="52" height="70" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="398" y="530" text-anchor="end" style="fill:#fff">Fanal bâbord</text><text class="lbl2" x="398" y="548" text-anchor="end" style="fill:#e6f4f8">feux, marques, sons</text>
+      </g>
+      <g class="hot" data-k="vhf" tabindex="0" role="button" aria-label="Fanal tribord : simulateur VHF-ASN">
+        <g class="lift"><rect x="558" y="446" width="24" height="44" rx="3" fill="#2f9e5b"/><circle class="fanal g" cx="570" cy="440" r="9" fill="#5fe08d"/></g>
+        <rect class="ring" x="544" y="426" width="52" height="70" rx="10" fill="transparent" stroke="none"/>
+        <text class="lbl" x="602" y="530" style="fill:#fff">Fanal tribord</text><text class="lbl2" x="602" y="548" style="fill:#e6f4f8">simulateur VHF-ASN</text>
+      </g>
+      <text class="lbl2" x="500" y="575" text-anchor="middle" style="fill:#e6f4f8">Entrée du port · la mer</text>
+    </svg>
+  </div>
+
+<style>
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;align-self:start;position:sticky;top:12px}
+.sheet h2{font:700 30px/1.05 'Barlow Condensed';margin:0 0 4px;text-wrap:balance}
+.sheet .sub{color:var(--quiet);margin:0 0 14px}
+.items{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.items li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.items li b{font-weight:600}
+.items li small{grid-column:1/-1;color:var(--quiet);font-size:13.5px}
+.tag{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tag.go{background:#d7f0e2;color:#1f6b40}.tag.soon{background:#f3e7c4;color:#6b5100}.tag.done{background:#0a8f8f;color:#fff}.tag.common{background:#e6e1f3;color:#4b3a85}
+.items a{color:inherit;text-decoration:none}
+.play{background:var(--pink);color:#fff;font-weight:700;display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 14px;min-height:40px;white-space:nowrap}
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0 14px}
+.fleet button{background:color-mix(in srgb,var(--paper) 85%,var(--water));color:var(--ink);text-align:left;padding:8px 10px;border:1px solid var(--line);min-height:56px}
+.fleet button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.fleet small{display:block;font-size:12px;opacity:.75}
+.field{display:grid;gap:4px;margin:6px 0 12px}
+.field input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink);font-size:16px}
+.note{font-size:13px;color:var(--quiet);margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+.stats div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stats b{display:block;font:700 26px/1 'Barlow Condensed'}.stats span{font-size:12.5px;color:var(--quiet)}
+</style>
+  <aside class="sheet" id="sheet" aria-live="polite"></aside>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+// ---------- flotte et exercices ----------
+const BOATS = [
+  { id: 'horsbord', name: 'Hors-bord', note: 'semi-rigide 6 m', x: 220 },
+  { id: 'franche', name: 'Monocoque', note: 'barre franche', x: 360 },
+  { id: 'roue', name: 'Monocoque', note: 'barre à roue 38 pi', x: 500 },
+  { id: 'cata', name: 'Catamaran', note: 'croisière 42 pi', x: 640 },
+  { id: 'jetski', name: 'Jet-ski', note: 'véhicule nautique', x: 780 },
+];
+// common : exercice commun à toutes les embarcations, validé une seule fois
+const EX = [
+  { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html', note: 'Canal du port, demande de place, collationnement' },
+  { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, soon: true, note: 'Au fanal bâbord' },
+  { id: 'hom-theorie', name: 'Homme à la mer : protocole', boats: '*', common: true, soon: true, note: 'Alerte, vigie, bouée, MOB, VHF' },
+  { id: 'amarrage-pendille', name: 'Amarrage cul à quai à la pendille', boats: ['cata'], href: 'amarrage.html', note: 'Deux moteurs, vent, courant' },
+  { id: 'amarrage-longside', name: 'Amarrage long-side', boats: ['cata', 'roue', 'franche', 'horsbord'], soon: true },
+  { id: 'amarrage-nose', name: 'Amarrage nose first et à couple', boats: ['cata', 'roue'], soon: true },
+  { id: 'mouillage', name: 'Mouillage sur ancre', boats: ['cata', 'roue', 'franche', 'horsbord'], soon: true },
+  { id: 'coffre', name: 'Prise de coffre', boats: ['cata', 'roue', 'franche'], soon: true },
+  { id: 'remorquage', name: 'Remorquage en flèche et à couple', boats: ['cata', 'roue', 'horsbord'], soon: true },
+  { id: 'prise-ris-1', name: 'Prise de ris en mer', boats: ['roue'], href: 'ris.html', note: 'Vent qui forcit, gréement courant au roof' },
+  { id: 'ris-franche', name: 'Prise de ris à la barre franche', boats: ['franche'], soon: true },
+  { id: 'virement', name: 'Virement de bord et empannage', boats: ['roue', 'franche', 'cata'], soon: true },
+  { id: 'hom-manoeuvre', name: 'Homme à la mer : manœuvre de récupération', boats: ['roue', 'franche', 'cata', 'horsbord'], soon: true },
+  { id: 'jetski-base', name: 'Prise en main et bande des 300 m', boats: ['jetski'], soon: true },
+  { id: 'hb-accostage', name: 'Accostage et départ de quai', boats: ['horsbord'], soon: true },
+];
+const exFor = id => EX.filter(e => e.boats === '*' || e.boats.includes(id));
+
+// ---------- progression (écrite par les exercices) ----------
+const prog = () => store.get('manasail.progress', {});
+const points = () => Object.values(prog()).reduce((s, p) => s + (p.best || 0), 0);
+const grade = p => p >= 1500 ? 'Capt\u2019n' : p >= 800 ? 'Chef de bord' : p >= 400 ? 'Second' : p >= 150 ? 'Matelot' : 'Mousse';
+let boat = store.get('manasail.boat', 'cata');
+let prof = store.get('manasail.profile', { name: '' });
+
+function renderCapt() {
+  const n = prof.name || 'Capt\u2019n', p = points();
+  $('cName').textContent = n; $('av').textContent = (n.trim()[0] || 'C').toUpperCase();
+  $('cGrade').textContent = grade(p) + ' · ' + p + ' point' + (p > 1 ? 's' : '');
+}
+
+// catways : un par embarcation, avec la progression en anneau
+function renderCatways() {
+  const g = $('catways'); let h = '';
+  for (const b of BOATS) {
+    const list = exFor(b.id).filter(e => !e.soon), done = list.filter(e => prog()[e.id]).length, all = exFor(b.id).length;
+    const frac = all ? exFor(b.id).filter(e => prog()[e.id]).length / all : 0, R = 18, C = 2 * Math.PI * R;
+    const sel = b.id === boat;
+    h += '<g class="hot' + (sel ? ' sel' : '') + '" data-k="boat:' + b.id + '" tabindex="0" role="button" aria-label="Catway ' + esc(b.name + ' ' + b.note) + '">' +
+      '<rect x="' + (b.x - 9) + '" y="246" width="18" height="104" fill="url(#planks)"/>' +
+      '<g class="lift" filter="url(#sh)">' + boatShape(b.id, b.x + 34, 300) + '</g>' +
+      '<rect class="ring" x="' + (b.x - 22) + '" y="248" width="108" height="170" rx="12" fill="transparent" stroke="none"/>' +
+      '<circle cx="' + b.x + '" cy="370" r="' + R + '" fill="#ffffffd9"/><circle cx="' + b.x + '" cy="370" r="' + R + '" fill="none" stroke="#0a8f8f" stroke-width="5" stroke-dasharray="' + (C * frac) + ' ' + C + '" transform="rotate(-90 ' + b.x + ' 370)"/>' +
+      '<text x="' + b.x + '" y="375" text-anchor="middle" class="lbl" style="font-size:13px">' + Math.round(frac * 100) + '%</text>' +
+      '<text x="' + (b.x + 34) + '" y="400" text-anchor="middle" class="lbl" style="fill:#fff;font-size:13.5px">' + esc(b.name) + '</text>' +
+      '<text x="' + (b.x + 34) + '" y="416" text-anchor="middle" class="lbl2" style="fill:#e6f4f8">' + esc(b.note) + '</text></g>';
+  }
+  g.innerHTML = h;
+}
+function boatShape(id, x, y) {
+  const hull = (w, l, col) => '<path d="M' + x + ' ' + (y - l / 2) + 'C' + (x + w * 0.6) + ' ' + (y - l * 0.2) + ' ' + (x + w * 0.5) + ' ' + (y + l * 0.35) + ' ' + (x + w * 0.38) + ' ' + (y + l / 2) + 'H' + (x - w * 0.38) + 'C' + (x - w * 0.5) + ' ' + (y + l * 0.35) + ' ' + (x - w * 0.6) + ' ' + (y - l * 0.2) + ' ' + x + ' ' + (y - l / 2) + 'Z" fill="' + col + '" stroke="#0a6f70" stroke-width="2"/>';
+  switch (id) {
+    case 'cata': return [-14, 14].map(d => '<rect x="' + (x + d - 6) + '" y="' + (y - 42) + '" width="12" height="84" rx="6" fill="#fff" stroke="#0a6f70" stroke-width="2"/>').join('') + '<rect x="' + (x - 8) + '" y="' + (y - 14) + '" width="16" height="40" fill="#e8f4f5" stroke="#0a6f70"/>';
+    case 'roue': return hull(30, 84, '#fff') + '<circle cx="' + x + '" cy="' + (y - 12) + '" r="3" fill="#0a3d3d"/><circle cx="' + x + '" cy="' + (y + 30) + '" r="5" fill="none" stroke="#0a3d3d" stroke-width="2"/>';
+    case 'franche': return hull(22, 62, '#fff') + '<circle cx="' + x + '" cy="' + (y - 8) + '" r="3" fill="#0a3d3d"/><path d="M' + x + ' ' + (y + 31) + 'v10" stroke="#0a3d3d" stroke-width="3"/>';
+    case 'horsbord': return hull(24, 54, '#f2f2f2') + '<rect x="' + (x - 5) + '" y="' + (y + 27) + '" width="10" height="8" fill="#333"/>';
+    case 'jetski': return hull(14, 30, '#f5c400');
+  }
+}
+
+// ---------- fiches des lieux ----------
+const PLACES = {
+  capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html']] },
+  douanes: { title: 'Poste des douanes', sub: 'Ce qu\u2019il faut faire et déclarer pour sa clearance.', items: [['Entrée et sortie de l\u2019espace Schengen et de l\u2019UE : clearance, papiers', 'soon'], ['Pavillon Q, déclaration d\u2019arrivée, papiers du bord', 'soon'], ['Marchandises, alcool, tabac, animaux à bord', 'soon'], ['Fiches par pays de destination', 'soon']] },
+  autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Règles de barre et de route (COLREG / RIPAM), balisage IALA A', 'soon'], ['Examens blancs chronométrés', 'soon']] },
+  armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog', 'soon'], ['Milles et navigations validés comme références de capitaine', 'soon']] },
+  yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur.', items: [['Régate en catamaran de sport (type Nacra 500) : parcours standard de 3 tours, multijoueur', 'soon'], ['Classement du club et défis entre membres', 'soon']] },
+  bourse: { title: 'Bourse aux bateaux', sub: 'Toutes les annonces de bateaux d\u2019occasion au même endroit, sans doublons.', items: [['Recherche par type, longueur, prix, port', 'soon'], ['Alertes sur les nouvelles annonces', 'soon']], note: 'À valider avant de construire : la plupart des sites d\u2019annonces interdisent la copie automatique de leurs pages. Il faudra passer par leurs flux ou des partenariats.' },
+  feux: { title: 'Fanal bâbord', sub: 'Simulateur de feux de navigation de nuit, marques de jour et signaux sonores.', items: [['Reconnaître un navire à ses feux, de nuit', 'soon'], ['Marques de jour : boules, cônes, cylindres, losanges', 'soon'], ['Signaux sonores : manœuvre et visibilité réduite', 'soon'], ['Balisage IALA A : latérales, cardinales, danger isolé', 'soon']] },
+  vhf: { title: 'Fanal tribord', sub: 'Simulateur VHF-ASN, en solo ou en classe. Accessible aux écoles et aux cours sans passer par le jeu.', items: [['Ouvrir le simulateur VHF-ASN de classe', 'go', 'vhf/']] },
+};
+
+function select(k) {
+  for (const el of document.querySelectorAll('#map .hot')) el.classList.toggle('sel', el.dataset.k === k || (k === 'capitaine' && false));
+  const sh = $('sheet');
+  if (k.startsWith('boat:')) { boat = k.slice(5); store.set('manasail.boat', boat); renderCatways(); select('capitaine'); return; }
+  if (k === 'capitaine') {
+    const b = BOATS.find(x => x.id === boat), list = exFor(boat), p = prog();
+    const doneAll = Object.keys(p).length, pts = points();
+    sh.innerHTML = '<h2>Le capitaine</h2><p class="sub">Votre profil, vos références et votre flottille. On ne change d\u2019embarcation qu\u2019ici, au ponton.</p>' +
+      '<div class="field"><label for="nick">Surnom de capitaine</label><input id="nick" maxlength="24" value="' + esc(prof.name) + '" placeholder="ex. Capt\u2019n Gilles"></div>' +
+      '<div class="stats"><div><b>' + pts + '</b><span>points</span></div><div><b>' + esc(grade(pts)) + '</b><span>grade</span></div><div><b>' + doneAll + '</b><span>exercices réussis</span></div></div>' +
+      '<b>Embarcation active</b><div class="fleet">' + BOATS.map(x => '<button data-b="' + x.id + '" aria-pressed="' + (x.id === boat) + '">' + esc(x.name) + '<small>' + esc(x.note) + '</small></button>').join('') + '</div>' +
+      '<b>Exercices · ' + esc(b.name + ' ' + b.note) + '</b><ul class="items" style="margin-top:8px">' + list.map(e => {
+        const r = p[e.id];
+        const tag = r ? '<span class="tag done">' + '★'.repeat(r.stars || 0) + ' ' + r.best + '</span>' : e.soon ? '<span class="tag soon">bientôt</span>' : '<a class="play" href="' + e.href + '">Lancer</a>';
+        return '<li><b>' + esc(e.name) + '</b>' + tag + '<small>' + (e.common ? '<span class="tag common">commun à toutes les embarcations · validé une fois</span> ' : '') + esc(e.note || '') + '</small></li>';
+      }).join('') + '</ul><p class="note">Connexion avec un compte ManaSail à venir. Pour l\u2019instant, la progression reste sur cet appareil.</p>';
+    $('nick').oninput = e => { prof.name = e.target.value; store.set('manasail.profile', prof); renderCapt(); };
+    for (const bt of sh.querySelectorAll('[data-b]')) bt.onclick = () => { boat = bt.dataset.b; store.set('manasail.boat', boat); renderCatways(); select('capitaine'); };
+    for (const el of document.querySelectorAll('#map .hot')) el.classList.toggle('sel', el.dataset.k === 'capitaine' || el.dataset.k === 'boat:' + boat);
+    return;
+  }
+  const pl = PLACES[k]; if (!pl) return;
+  sh.innerHTML = '<h2>' + esc(pl.title) + '</h2><p class="sub">' + esc(pl.sub) + '</p><ul class="items">' +
+    pl.items.map(([t, st, href]) => '<li><b>' + esc(t) + '</b>' + (st === 'go' ? '<a class="play" href="' + href + '">Ouvrir</a>' : '<span class="tag soon">bientôt</span>') + '</li>').join('') + '</ul>' +
+    (pl.note ? '<p class="note">' + esc(pl.note) + '</p>' : '');
+}
+
+$('map').addEventListener('click', e => { const h = e.target.closest('.hot'); if (h) select(h.dataset.k); });
+$('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('hot')) { e.preventDefault(); select(e.target.dataset.k); } });
+$('capt').onclick = () => select('capitaine');
+renderCapt(); renderCatways(); select('capitaine');
+}
+</script>
+</body>
+</html>

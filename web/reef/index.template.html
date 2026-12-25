@@ -51,6 +51,7 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
     <div class="seg" role="group" aria-label="Vue">
       <button id="vCock" aria-pressed="true">Cockpit</button><button id="vBoat" aria-pressed="false">Bateau</button><button id="vMap" aria-pressed="false">Carte</button>
     </div>
+    <button class="icon toPort" hidden>Ponton</button>
     <button class="icon" id="btnVhf" aria-pressed="false">VHF</button>
     <button class="icon" id="btnPause">Pause</button>
   </div>
@@ -230,7 +231,7 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:5px 0}
       <div><h2 id="dTitle">Ris pris</h2><div class="stars" id="dStars"></div><div class="big" id="dScore"></div><p class="lead" id="dSub"></p></div>
       <div><h4>Ce qui s'est passé</h4><ul class="events" id="dEvents"></ul><h4>Pour la prochaine fois</h4><ul id="dTips"></ul></div>
     </div>
-    <div class="go"><button class="primary" id="btnRetry">Recommencer</button></div>
+    <div class="go"><button class="ghost toPort" hidden>Retour au ponton</button><button class="primary" id="btnRetry">Recommencer</button></div>
   </div>
 </div>
 <script>/*SAIL*/</script>

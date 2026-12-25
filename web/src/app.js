@@ -199,6 +199,8 @@ function finish() {
   $('dTitle').textContent = stars >= 2 ? 'Bien amarré, Capt’n' : stars ? 'Amarré, mais pas sans frayeurs' : 'Amarré… les voisins s’en souviendront';
   $('dStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('dScore').textContent = score;
+  saveProgress('amarrage-pendille', score, stars);
+  if (radio.step >= 3) saveProgress('vhf-capitainerie', Math.max(0, 100 - radio.err), radio.err ? (radio.err > 6 ? 1 : 2) : 3);
   $('dSub').textContent = 'points · ' + Math.floor(t / 60) + ' min ' + String(Math.round(t % 60)).padStart(2, '0') + ' s · ' + SCN().name.toLowerCase();
   let best = 0; const key = 'manasail.best.' + cfg.id;
   try { best = +localStorage.getItem(key) || 0; if (score > best) localStorage.setItem(key, score); } catch (e) {}
@@ -561,7 +563,7 @@ const PORT = { name: 'Port École', ch: 9 };
 const VCH = [6, 8, 9, 10, 12, 13, 14, 16, 67, 68, 69, 72, 73, 77];
 let radio = {};
 function radioReset() {
-  radio = { ch: 16, hi: true, dw: false, tx: false, step: 0, entered: false, busy: false, wrong16: false };
+  radio = { ch: 16, hi: true, dw: false, tx: false, step: 0, entered: false, busy: false, wrong16: false, err: 0 };
   $('vLog').innerHTML = '<div class="muted">Trafic radio</div>'; vRender();
 }
 function vRender() {
@@ -621,7 +623,7 @@ function composer() {
   const st = STEPS[radio.step];
   if (!st) { vLog('Vous : (émission sans destinataire)', 'me'); toast('La capitainerie vous a déjà attribué votre place'); return; }
   if (radio.ch === 16 && radio.step === 0 && !radio.wrong16) {
-    radio.wrong16 = true; addEvent('Capitainerie appelée sur le canal 16 au lieu du 9', -5);
+    radio.wrong16 = true; radio.err += 5; addEvent('Capitainerie appelée sur le canal 16 au lieu du 9', -5);
     vLog('Vous : appel de la capitainerie sur le 16', 'me');
     answer('Navire appelant la capitainerie, dégagez sur le canal neuf.', 16); return;
   }
@@ -638,7 +640,7 @@ function composer() {
         if (radio.step === 2) setTimeout(() => setTask('Place C 14 attribuée : cul à quai à la pendille, première place libre à bâbord en entrant. Collationnez, puis entrez au port.'), 2000);
         if (radio.step === 3) { addEvent('Arrivée annoncée en VHF, place attribuée et collationnée', 0); setTimeout(() => setTask('Entrez dans le port et présentez la poupe à la place C 14, entre les deux pendilles magenta.'), 2500); }
       } else {
-        addEvent('Message radio incomplet : « ' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + ' »', -3);
+        radio.err += 3; addEvent('Message radio incomplet : « ' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + ' »', -3);
         answer(radio.step === 0 ? 'Station appelant la capitainerie, répétez votre nom, à vous.' : B + ', capitainerie, répétez votre message, à vous.', PORT.ch);
         toast(st.why);
       }
@@ -651,6 +653,14 @@ const vPtt = $('vPtt');
 vPtt.addEventListener('pointerdown', e => { if (radio.busy) { toast('La capitainerie parle : attendez la fin du message'); return; } vPtt.setPointerCapture(e.pointerId); radio.tx = true; $('vMsg').textContent = 'ÉMISSION CANAL ' + radio.ch + (radio.hi ? ' 25W' : ' 1W'); vRender(); audioStart(); });
 const vUp = () => { if (!radio.tx) return; radio.tx = false; vRender(); composer(); };
 vPtt.addEventListener('pointerup', vUp); vPtt.addEventListener('pointercancel', vUp);
+
+
+// ---------- progression vers le port d'attache ----------
+function saveProgress(id, sc, st) {
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[id] || {}; if (!o.best || sc > o.best) p[id] = { best: sc, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+}
+const onSite = /github\.io$|manaquestexperience\.com$|^localhost$/.test(location.hostname);
+for (const el of document.querySelectorAll('.toPort')) { el.hidden = !onSite; el.onclick = () => { location.href = 'index.html'; }; }
 
 // ---------- Briefing ----------
 const SCN = () => SCENARIOS.find(s => s.id === cfg.id) || { name: 'Conditions libres' };
