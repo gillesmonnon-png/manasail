@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Brevets et examens</title>
+<meta name="claude:search" content="Brevets de conduite belges (restreint, général, yachtman) et permis plaisance français (option côtière, extension hauturière) : conditions, examens théoriques et pratiques, matières, avec des examens blancs au format français de 40 questions et au format belge de 30 questions. Bureau des autorités de la plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un bureau officiel bien tenu : précis, calme, sans jargon inutile.
+   IDEA: la planche de balisage affichée au mur de l'école de voile, devenue vivante.
+   PICTURE: les bouées dessinées à leurs vraies couleurs, voyant en tête, feu qui clignote à son rythme réel.
+   COLOUR and TYPE: papier clair, encre bleu nuit, couleurs réglementaires des marques ; Barlow et Barlow Condensed.
+   LAYOUT: bandeau du bureau, sommaire des chapitres, puis la planche de cours ou le quiz. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ec,#12191d);--card:light-dark(#fffdf8,#1a242a);--ink:light-dark(#14232c,#e9f0f2);--quiet:light-dark(#566a74,#9fb2ba);--line:light-dark(#e2dccb,#2c3b43);--pink:#c2187a;--teal:#0a8f8f;--water:light-dark(#bfe0ea,#1d4655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar a.back{color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar h1{font:700 26px/1 'Barlow Condensed';margin:0}
+.bar h1 small{display:block;font:500 13px Barlow;color:var(--quiet);margin-top:3px}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:18px max(3vw,14px) 40px;max-width:1240px;margin:0 auto}
+.toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
+.toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
+.toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
+.toc span.on,.toc .tc.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc a.tc{color:var(--ink)}
+.toc .tc{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card);color:var(--ink);text-align:left;min-height:44px;align-items:center}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;margin-left:6px;vertical-align:middle}.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;margin-left:6px;vertical-align:middle}
+.toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
+@media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
+.hero p{max-width:66ch;color:var(--quiet);margin:0 0 14px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:760px}
+.rule b{color:var(--pink)}
+.tabs{display:flex;gap:6px;margin:6px 0 16px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="bar">
+  <a class="back" href="index.html">← Port</a>
+  <h1>Bureau des autorités · Brevets et examens<small>Belgique, France, examens blancs</small></h1>
+</header>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 6px;font:700 20px/1.15 'Barlow Condensed'}.card .k{font-size:12.5px;color:var(--quiet);font-weight:600}
+.card p,.card li{font-size:14.5px}.card p{margin:0 0 6px}.card ul{margin:4px 0 0;padding-left:18px}
+.src{font-size:13px;color:var(--quiet);max-width:760px}.src a{color:var(--teal)}
+.quiz{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:820px}
+.qhead{display:flex;justify-content:space-between;color:var(--quiet);font-size:14px;margin-bottom:6px;gap:10px;flex-wrap:wrap}
+.quiz h3{margin:0 0 12px;font:700 23px/1.15 'Barlow Condensed'}
+.opts{display:grid;gap:8px}
+.opts button{background:color-mix(in srgb,var(--ink) 6%,var(--card));color:var(--ink);text-align:left;font-weight:600;border:1px solid var(--line);min-height:50px}
+.opts button.sel{border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+.opts button.ok{background:#d7f0e2;border-color:#2f9e5b;color:#16502f}.opts button.ko{background:#f8dcd8;border-color:#d1392b;color:#6e1a12}
+.next{margin-top:12px;background:var(--pink);color:#fff;font-weight:700}
+.result{text-align:center}.result .big{font:700 64px/1 'Barlow Condensed'}.result .stars{font-size:40px;color:#d99a12;letter-spacing:4px}
+.rev{text-align:left;margin-top:14px}.rev li{margin:8px 0;font-size:14.5px}.rev .bad{color:#b02b1f}
+.picks{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.picks button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:700;min-height:64px;text-align:left;padding:8px 14px}.picks button small{display:block;font-weight:500;color:var(--quiet)}
+</style>
+<div class="main">
+  <nav class="toc" aria-label="Chapitres">
+    <b>Chapitres</b>
+    <button class="tc on" data-ch="be">Brevets belges <em>gratuit</em></button>
+    <button class="tc" data-ch="fr">Permis français <em>gratuit</em></button>
+    <button class="tc" data-ch="blanc">Examens blancs <em id="tocB">à faire</em></button>
+    <a class="tc" href="autorites.html" style="text-decoration:none;color:var(--ink)">Balisage, règles de barre <em>▶</em></a>
+    <a class="tc" href="feux.html" style="text-decoration:none;color:var(--ink)">Feux et signaux sonores <em>▶</em></a>
+  </nav>
+  <div>
+    <section id="ch-be">
+      <div class="hero"><h2>Brevets de conduite belges</h2><p>Délivrés par le SPF Mobilité et Transports. Ils couvrent la navigation de plaisance sur les voies navigables et en mer, selon le brevet.</p></div>
+      <div class="cards">
+        <article class="card"><span class="k">Quand faut-il un brevet ?</span><h3>Le seuil</h3><p>Un brevet de conduite est exigé quand le bateau fait <b>15 mètres ou plus</b>, ou quand sa vitesse maximale dépasse <b>20 km/h</b>.</p></article>
+        <article class="card"><span class="k">Les brevets</span><h3>Restreint, général, yachtman</h3><ul><li><b>Brevet restreint</b> : zones 0 et 1.</li><li><b>Brevet général</b> : zones 0 à 4, et la mer dans certains cas.</li><li><b>Yachtman</b> et navigateur de yacht : à partir de 16 ans, avec le brevet général.</li><li>Mention <b>M</b> (moteur), <b>S</b> (voile) ou <b>MS</b> sur le brevet.</li></ul></article>
+        <article class="card"><span class="k">L'examen théorique</span><h3>Modulaire, sur ordinateur</h3><ul><li>Partie 1 : brevet restreint.</li><li>Partie 2 : complément pour le brevet général.</li><li>Partie 3 : complément yachtman.</li><li>Restreint et complément général : <b>30 questions à choix multiples</b> chacun.</li></ul></article>
+        <article class="card"><span class="k">L'examen pratique</span><h3>Dans un centre agréé</h3><p>Au moins <b>1 heure</b> pour le brevet restreint et général, au moins <b>6 heures</b> pour le yachtman.</p></article>
+        <article class="card"><span class="k">Ce qui tombe</span><h3>Matières</h3><ul><li>Règlements, balisage, feux et signaux.</li><li>Manœuvres et sécurité, mouillage, météo et bulletins.</li><li>Navigation pour le général : distance, route, relèvements, alignements.</li></ul></article>
+      </div>
+      <p class="src">Source : <a href="https://mobilit.belgium.be/fr/navigation/navigation-de-plaisance/conducteur/examens/examens-theorique" target="_blank" rel="noopener">SPF Mobilité, examens théoriques</a> · <a href="https://mobilit.belgium.be/fr/navigation/navigation-de-plaisance/conducteur/examens/examen-pratique-pour-le-brevet-de-navigation" target="_blank" rel="noopener">examen pratique</a>. Vérifiez toujours la page officielle avant de vous inscrire.</p>
+    </section>
+    <section id="ch-fr" hidden>
+      <div class="hero"><h2>Permis plaisance français</h2><p>Un titre unique avec deux options (côtière, eaux intérieures) et deux extensions (hauturière, grande plaisance eaux intérieures). Il concerne les bateaux à moteur de plus de 6 CV.</p></div>
+      <div class="cards">
+        <article class="card"><span class="k">Option côtière</span><h3>Jusqu'à 6 milles d'un abri</h3><ul><li>16 ans minimum.</li><li>Formation : 5 h de théorie et 3 h 30 de pratique au minimum, dans un bateau-école.</li><li>Pas d'examen pratique : la formation pratique est validée par le formateur.</li></ul></article>
+        <article class="card"><span class="k">L'épreuve théorique</span><h3>40 questions, 5 fautes</h3><p>Un QCM de <b>40 questions</b>, avec <b>5 erreurs admises</b> au plus. Depuis juin 2022, il est organisé par des opérateurs agréés, près de chez vous.</p></article>
+        <article class="card"><span class="k">Extension hauturière</span><h3>Sans limite de distance</h3><p>Il faut déjà avoir l'option côtière. Une épreuve théorique de navigation sur la carte marine, organisée par les directions départementales des territoires et de la mer.</p></article>
+        <article class="card"><span class="k">Ce qui tombe au côtier</span><h3>Matières</h3><ul><li>Balisage IALA A, feux et marques, signaux sonores.</li><li>Règles de barre et de route.</li><li>Matériel de sécurité, VHF, météo, marée.</li></ul></article>
+      </div>
+      <p class="src">Sources : <a href="https://www.mer.gouv.fr/le-permis-plaisance-permis-de-conduire-les-bateaux-de-plaisance-moteur" target="_blank" rel="noopener">ministère de la Mer</a> · <a href="https://www.ecologie.gouv.fr/presse/permis-plaisance-modernisation-lepreuve-theorique-renforcer-securite-mer" target="_blank" rel="noopener">modernisation de l'épreuve théorique</a>.</p>
+    </section>
+    <section id="ch-blanc" hidden>
+      <div class="hero"><h2>Examens blancs <span class="paid">Capt'n</span></h2><p>Des questions tirées au hasard, au format de l'examen. Les réponses ne sont montrées qu'à la fin, comme le jour J.</p></div>
+      <div class="picks"><button data-f="fr">Format français<small>40 questions · réussite à 5 fautes au plus</small></button><button data-f="be">Format belge<small>30 questions · brevet restreint</small></button></div>
+      <div id="quizBox"></div>
+    </section>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+// banque de questions : [question, bonne réponse, [mauvaises], thème]
+const BANK = [
+  ['Une marque latérale bâbord (région A) est :', 'Rouge, de forme cylindrique', ['Verte, de forme conique', 'Jaune avec une croix', 'Rouge et blanche à bandes verticales'], 'balisage'],
+  ['En rentrant au port (région A), on laisse les marques vertes :', 'À tribord', ['À bâbord', 'Indifféremment', 'Derrière soi'], 'balisage'],
+  ['Une cardinale Nord se reconnaît à :', 'Deux cônes pointe en haut, noir sur jaune', ['Deux cônes pointe en bas', 'Deux cônes opposés par la base', 'Deux boules noires'], 'balisage'],
+  ['Il faut passer par rapport à une cardinale Ouest :', 'À l\u2019ouest de la marque', ['À l\u2019est de la marque', 'Au nord de la marque', 'Au plus près de la marque'], 'balisage'],
+  ['Une marque de danger isolé porte :', 'Deux boules noires superposées', ['Une boule rouge', 'Une croix jaune', 'Deux cônes pointe en haut'], 'balisage'],
+  ['Une marque d\u2019eaux saines est :', 'À bandes verticales rouges et blanches', ['Jaune', 'Noire et rouge', 'Verte à bande rouge'], 'balisage'],
+  ['Une marque spéciale est :', 'Jaune, avec un voyant en croix', ['Noire et jaune', 'Bleue et jaune', 'Rouge et verte'], 'balisage'],
+  ['De nuit, vous voyez un feu vert et un feu blanc au-dessus. C\u2019est :', 'Un navire à moteur vu par son tribord', ['Un voilier vu par son bâbord', 'Un navire à moteur vu de l\u2019arrière', 'Un pilote'], 'feux'],
+  ['Feu vert au-dessus d\u2019un feu blanc, tous horizons :', 'Chalutier en pêche', ['Bateau pilote', 'Navire au mouillage', 'Remorqueur'], 'feux'],
+  ['Deux feux rouges superposés tous horizons :', 'Navire non maître de sa manœuvre', ['Navire à capacité de manœuvre restreinte', 'Chalutier', 'Navire échoué seul'], 'feux'],
+  ['De jour, une boule noire à l\u2019avant signale :', 'Un navire au mouillage', ['Un navire échoué', 'Un remorqueur', 'Un voilier au moteur'], 'feux'],
+  ['Un voilier qui fait route au moteur, de jour, montre :', 'Un cône pointe en bas', ['Un cône pointe en haut', 'Une boule', 'Un cylindre'], 'feux'],
+  ['Le feu de mât d\u2019un navire à moteur couvre un secteur de :', '225°', ['135°', '112,5°', '360°'], 'feux'],
+  ['Un son bref signifie :', 'Je viens sur tribord', ['Je viens sur bâbord', 'Je bats en arrière', 'Danger'], 'sons'],
+  ['Trois sons brefs signifient :', 'Je bats en arrière', ['Je viens sur bâbord', 'Je suis au mouillage', 'Je vous dépasse'], 'sons'],
+  ['Dans la brume, un son prolongé toutes les 2 minutes :', 'Navire à moteur faisant route', ['Voilier', 'Navire au mouillage', 'Navire stoppé'], 'sons'],
+  ['Cinq sons brefs au moins signifient :', 'Je doute de vos intentions', ['Homme à la mer', 'Je viens sur tribord', 'Je suis échoué'], 'sons'],
+  ['Deux voiliers, amures différentes, risque d\u2019abordage. S\u2019écarte :', 'Celui qui est bâbord amures', ['Celui qui est tribord amures', 'Le plus rapide', 'Le plus grand'], 'barre'],
+  ['Deux navires à moteur face à face :', 'Chacun vient sur tribord', ['Chacun vient sur bâbord', 'Le plus petit s\u2019écarte', 'Ils stoppent'], 'barre'],
+  ['Un navire qui en rattrape un autre :', 'S\u2019écarte, quel que soit son type', ['Est privilégié', 'S\u2019écarte seulement s\u2019il est à moteur', 'Passe toujours à bâbord'], 'barre'],
+  ['Vous êtes à moteur, un navire à moteur arrive par votre tribord :', 'Vous vous écartez', ['Il s\u2019écarte', 'Vous maintenez cap et vitesse', 'Vous accélérez'], 'barre'],
+  ['Un voilier croise un navire en pêche :', 'Le voilier s\u2019écarte', ['Le navire en pêche s\u2019écarte', 'Le plus rapide s\u2019écarte', 'Personne'], 'barre'],
+  ['Le relèvement d\u2019un navire qui se rapproche ne change pas :', 'Il y a risque d\u2019abordage', ['Il n\u2019y a aucun risque', 'Il s\u2019éloigne', 'Il est au mouillage'], 'barre'],
+  ['Dans un chenal étroit, on navigue :', 'Le plus à tribord possible', ['Au milieu', 'Le plus à bâbord possible', 'Où l\u2019on veut'], 'barre'],
+  ['Le canal VHF de veille, de détresse et d\u2019appel est le :', '16', ['9', '6', '72'], 'vhf'],
+  ['Un message de détresse commence par :', 'MAYDAY, répété trois fois', ['PAN PAN, répété trois fois', 'SÉCURITÉ, répété trois fois', 'Allô, à tous'], 'vhf'],
+  ['PAN PAN annonce :', 'Un message d\u2019urgence', ['Un message de détresse', 'Un bulletin météo', 'Une fin de communication'], 'vhf'],
+  ['SÉCURITÉ annonce :', 'Un message concernant la sécurité de la navigation ou la météo', ['Une détresse', 'Un homme à la mer', 'Une demande de place'], 'vhf'],
+  ['Pour appeler une capitainerie, on utilise :', 'Le canal du port indiqué dans le guide', ['Toujours le 16 pour toute la conversation', 'Le canal 70', 'N\u2019importe quel canal libre'], 'vhf'],
+  ['Le bouton rouge de détresse d\u2019une VHF ASN (DSC) envoie :', 'Une alerte de détresse avec votre identité et votre position', ['Un appel au port', 'Un bulletin météo', 'Un appel à un ami'], 'vhf'],
+  ['Une chaîne de mouillage se calcule au minimum à :', '3 fois la hauteur d\u2019eau', ['1 fois la hauteur d\u2019eau', '10 fois la longueur du bateau', '20 mètres partout'], 'manoeuvre'],
+  ['Pour crocher l\u2019ancre, on :', 'Recule au moteur une fois la chaîne filée', ['Avance au moteur', 'Coupe le moteur tout de suite', 'Hisse les voiles'], 'manoeuvre'],
+  ['Près d\u2019une personne à l\u2019eau, le moteur doit être :', 'Au point mort', ['En marche avant', 'En marche arrière', 'À plein régime'], 'securite'],
+  ['Premier geste quand un équipier tombe à l\u2019eau :', 'Crier « un homme à la mer » et lancer la bouée', ['Appeler le port', 'Prendre une photo', 'Affaler les voiles d\u2019abord'], 'securite'],
+  ['Dans la bande des 300 m, la vitesse est limitée en général à :', '5 nœuds', ['10 nœuds', '20 nœuds', 'Libre'], 'reglement'],
+  ['L\u2019option côtière du permis français autorise la navigation jusqu\u2019à :', '6 milles d\u2019un abri', ['2 milles d\u2019un abri', '20 milles d\u2019un abri', 'Sans limite'], 'reglement'],
+  ['Un mille marin mesure :', '1 852 mètres', ['1 609 mètres', '1 000 mètres', '2 000 mètres'], 'navigation'],
+  ['Un nœud est une vitesse de :', 'Un mille marin par heure', ['Un kilomètre par heure', 'Un mètre par seconde', 'Un mille par minute'], 'navigation'],
+  ['Le vent du nord vient :', 'Du nord', ['Vers le nord', 'Du sud', 'De l\u2019est'], 'meteo'],
+  ['Un baromètre qui baisse vite annonce en général :', 'Une dégradation du temps', ['Une amélioration', 'Un calme plat', 'Rien de particulier'], 'meteo'],
+  ['La force 6 de l\u2019échelle de Beaufort correspond environ à :', '22 à 27 nœuds', ['4 à 6 nœuds', '34 à 40 nœuds', '1 à 3 nœuds'], 'meteo'],
+  ['La marée haute suivante arrive environ :', '12 h 25 après la précédente (marée semi-diurne)', ['24 h après', '6 h après', '3 h après'], 'maree'],
+  ['La règle des douzièmes sert à estimer :', 'La hauteur d\u2019eau à une heure donnée', ['La vitesse du vent', 'La distance parcourue', 'La consommation'], 'maree'],
+  ['Pavillon Q hissé (jaune) :', 'Le bateau n\u2019a pas encore fait sa clearance', ['Le bateau est en détresse', 'Un plongeur est à l\u2019eau', 'Le bateau est à vendre'], 'reglement'],
+  ['Le pavillon A (blanc et bleu) signifie :', 'Plongeur en immersion, tenez-vous à distance', ['Homme à la mer', 'J\u2019ai un pilote à bord', 'Je suis au mouillage'], 'reglement'],
+];
+function shuffle(a) { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+let qs = [], qi = 0, ans = [], fmtE = 'fr', t0 = 0, tick;
+function start(f) {
+  fmtE = f; const n = f === 'fr' ? 40 : 30;
+  let pool = shuffle(BANK); while (pool.length < n) pool = pool.concat(shuffle(BANK));
+  qs = pool.slice(0, n).map(q => ({ q: q[0], a: q[1], opts: shuffle([q[1], ...q[2]]) })); qi = 0; ans = []; t0 = Date.now(); show();
+  clearInterval(tick); tick = setInterval(() => { const el = $('chrono'); if (el) { const s = Math.floor((Date.now() - t0) / 1000); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); } }, 1000);
+}
+function show() {
+  const q = qs[qi];
+  $('quizBox').innerHTML = '<div class="quiz"><div class="qhead"><span>Question ' + (qi + 1) + ' sur ' + qs.length + '</span><span>⏱ <b id="chrono">0:00</b></span></div><h3>' + q.q + '</h3><div class="opts">' + q.opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div></div>';
+  for (const b of $('quizBox').querySelectorAll('.opts button')) b.onclick = () => { ans[qi] = q.opts[+b.dataset.i]; qi++; qi < qs.length ? show() : result(); };
+}
+function result() {
+  clearInterval(tick);
+  const bad = qs.map((q, i) => ({ ...q, r: ans[i] })).filter(q => q.r !== q.a), good = qs.length - bad.length, score = Math.round(good / qs.length * 100);
+  const pass = fmtE === 'fr' ? bad.length <= 5 : null, st = score >= 90 ? 3 : score >= 80 ? 2 : score >= 60 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'), id = 'examen-' + fmtE, o = p[id] || {}; if (!o.best || score > o.best) p[id] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  const s = Math.floor((Date.now() - t0) / 1000);
+  $('quizBox').innerHTML = '<div class="quiz result"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + good + ' / ' + qs.length + '</div><p>' + (pass === null ? bad.length + ' erreur' + (bad.length > 1 ? 's' : '') : pass ? 'Reçu : ' + bad.length + ' erreur' + (bad.length > 1 ? 's' : '') + ' (5 au plus).' : 'Pas encore : ' + bad.length + ' erreurs, il en faut 5 au plus.') + ' · ' + Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s</p>' +
+    (bad.length ? '<ol class="rev">' + bad.map(q => '<li><b>' + q.q + '</b><br><span class="bad">Votre réponse : ' + (q.r || '—') + '</span><br>Bonne réponse : ' + q.a + '</li>').join('') + '</ol>' : '') +
+    '<button class="next" id="again">Nouvel examen</button></div>';
+  $('again').onclick = () => start(fmtE); toc();
+}
+function toc() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'), a = p['examen-fr'], b = p['examen-be'], best = [a, b].filter(Boolean).sort((x, y) => y.best - x.best)[0]; $('tocB').textContent = best ? '★'.repeat(best.stars) + ' ' + best.best : 'à faire'; } catch (e) {} }
+for (const b of document.querySelectorAll('[data-f]')) b.onclick = () => start(b.dataset.f);
+const CH = ['be', 'fr', 'blanc'];
+function showCh(ch) { for (const b of document.querySelectorAll('button.tc')) b.classList.toggle('on', b.dataset.ch === ch); for (const id of CH) $('ch-' + id).hidden = id !== ch; history.replaceState(null, '', ch === 'be' ? location.pathname : '#' + ch); window.scrollTo({ top: 0 }); }
+for (const b of document.querySelectorAll('button.tc')) b.onclick = () => showCh(b.dataset.ch);
+toc(); const h0 = location.hash.slice(1); if (CH.includes(h0) && h0 !== 'be') showCh(h0);
+</script>
+</body>
+</html>
