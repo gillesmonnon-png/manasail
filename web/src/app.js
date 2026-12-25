@@ -72,7 +72,6 @@ function setupDepart() {
   mk(L2 - 0.4, 3, 'amarre avant', 'av'); mk(-L2 + 0.4, -3, 'amarre arrière', 'ar');
   mk(L2 - 0.8, -Math.min(6, Sp.L * 0.5), 'garde avant', 'gav'); mk(-L2 + 0.8, Math.min(6, Sp.L * 0.5), 'garde arrière', 'gar');
   phase = 'quay'; dep = { cast: [], swung: false, t0: 0 };
-  setTask('Vent plaquant : il vous pousse contre le quai. Larguez tout sauf la garde avant, un peu de marche avant, barre vers le quai (à tribord) : l\u2019arrière décolle. Puis point mort, larguez la garde et reculez franchement.');
 }
 let dep = null;
 const depAngle = () => Math.abs(norm180((boat.psi / S.DEG) - 270)); // angle pris par rapport au quai
@@ -120,7 +119,8 @@ function newRun() {
   camera = null;
   radioReset();
   $('btnReset').hidden = mode !== 'libre';
-  if (mode === 'longside') setTask('Accostez le long du quai, au ponton d\u2019accueil (à l\u2019est, après les voiliers), d\u2019un bord ou de l\u2019autre. Arrivez lentement, en biais, puis remettez-vous parallèle.');
+  if (mode === 'depart') setTask('Vent plaquant : il vous pousse contre le quai. Annoncez votre départ en VHF (canal 9), puis larguez tout sauf la garde avant, un peu de marche avant, barre vers le quai (à tribord) : l\u2019arrière décolle. Point mort, larguez la garde, reculez franchement.');
+  else if (mode === 'longside') setTask('Accostez le long du quai, au ponton d\u2019accueil (à l\u2019est, après les voiliers), d\u2019un bord ou de l\u2019autre. Arrivez lentement, en biais, puis remettez-vous parallèle.');
   else if (mode === 'libre') setTask('Navigation libre : aucun point. Entrez, sortez, essayez les places et les moteurs. « Repartir » vous remet à l’entrée.', true);
   else if (mode === 'vhf') setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place.');
   else setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place (bouton VHF en haut).');
@@ -764,6 +764,7 @@ const PORT = { name: 'Port École', ch: 9 };
 const VCH = [6, 8, 9, 10, 12, 13, 14, 16, 67, 68, 69, 72, 73, 77];
 let radio = {};
 function radioReset() {
+  STEPS = buildSteps();
   radio = { ch: 16, hi: true, dw: false, tx: false, step: 0, entered: false, busy: false, wrong16: false, err: 0 };
   $('vLog').innerHTML = '<div class="muted">Trafic radio</div>'; vRender();
 }
@@ -802,27 +803,41 @@ function answer(txt, ch, delay = 1600) {
   }, delay);
 }
 const B = BOAT.name, BB = B + ', ' + B;
-const STEPS = [
-  { ask: 'Premier appel à la capitainerie',
+// dialogues VHF : adaptés à l'exercice (arrivée à la pendille, long-side, départ) et au bateau
+const DIMS = { cata: ['catamaran', '12,80', '7,70', '1,25'], roue: ['voilier', '11,60', '3,90', '1,90'], franche: ['voilier', '7,60', '2,60', '1,40'], horsbord: ['semi-rigide', '6', '2,40', '0,50'], jetski: ['jet-ski', '3,30', '1,20', '0,30'] }[BOATKEY];
+function buildSteps() {
+  const dimTxt = DIMS[0] + ' de ' + DIMS[1] + ' mètres sur ' + DIMS[2] + ', tirant d\u2019eau ' + DIMS[3] + ' mètre';
+  const call = { ask: 'Premier appel à la capitainerie',
     good: 'Capitainerie ' + PORT.name + ', ici ' + B + ', ' + B + ', à vous.',
-    bad: ['Allô la capitainerie ? C’est le catamaran qui arrive.', B + ' appelle, quelqu’un m’entend ?'],
+    bad: ['Allô la capitainerie ? C\u2019est le ' + DIMS[0] + ' qui ' + (mode === 'depart' ? 'part' : 'arrive') + '.', B + ' appelle, quelqu\u2019un m\u2019entend ?'],
     why: 'On nomme la station appelée, puis « ici » et son propre nom deux fois, et on termine par « à vous ».',
-    reply: B + ', ici capitainerie de ' + PORT.name + ', je vous écoute, à vous.' },
-  { ask: 'Votre demande',
-    good: B + ', catamaran de 12,80 mètres sur 7,70, tirant d’eau 1,25 mètre, nous demandons une place pour deux nuits, à vous.',
-    bad: ['On voudrait une place pour ce soir, à vous.', 'Bonjour, nous sommes quatre à bord et nous aimerions dîner au port ce soir, à vous.'],
-    why: 'La capitainerie a besoin de la longueur, de la largeur et du tirant d’eau pour choisir la place, et de la durée du séjour.',
-    reply: B + ', capitainerie. Place Charlie quatorze, ponton C, cul à quai à la pendille, première place libre à bâbord en entrant. Pare-battages des deux bords, le marinier vous attend. À vous.' },
-  { ask: 'Collationner (répéter les instructions)',
-    good: 'Place C 14, ponton C, cul à quai à la pendille, à bâbord en entrant. Bien compris, merci, ' + B + ', terminé.',
-    bad: ['OK merci, à tout de suite.', 'Bien reçu, terminé.'],
-    why: 'On répète les instructions reçues : la capitainerie vérifie ainsi qu’il n’y a pas d’erreur sur la place.',
-    reply: 'Capitainerie, c’est correct. Bonne arrivée, terminé.' },
-];
+    reply: B + ', ici capitainerie de ' + PORT.name + ', je vous écoute, à vous.' };
+  if (mode === 'depart') return [call,
+    { ask: 'Annoncer le départ', good: B + ', nous quittons le ponton d\u2019accueil, la place est réglée, nous sortons du port, à vous.',
+      bad: ['On s\u2019en va, salut !', B + ', est-ce qu\u2019il fera beau cet après-midi ? À vous.'],
+      why: 'On annonce que l\u2019on libère la place et que l\u2019on sort : la capitainerie peut la réattribuer et prévenir du trafic.',
+      reply: B + ', capitainerie, bien noté, la place est libérée. Pas de trafic dans le chenal, bonne navigation, à vous.', task: 'Départ annoncé. Larguez dans l\u2019ordre et sortez sur la garde avant.' },
+    { ask: 'Terminer', good: 'Bien reçu, merci, ' + B + ', terminé.', bad: ['OK.', 'À vous.'], why: 'On termine la conversation par « terminé ».', reply: 'Capitainerie, terminé.' }];
+  const ls = mode === 'longside' || (mode === 'libre' && BOATKEY !== 'cata');
+  return [call,
+    { ask: 'Votre demande', good: B + ', ' + dimTxt + ', nous demandons une place pour deux nuits, à vous.',
+      bad: ['On voudrait une place pour ce soir, à vous.', 'Bonjour, nous sommes quatre à bord et nous aimerions dîner au port ce soir, à vous.'],
+      why: 'La capitainerie a besoin de la longueur, de la largeur et du tirant d\u2019eau pour choisir la place, et de la durée du séjour.',
+      reply: ls ? B + ', capitainerie. Ponton d\u2019accueil, le long du quai à l\u2019est, après les voiliers, à couple de personne. Pare-battages côté quai, le marinier prendra vos amarres. À vous.'
+                : B + ', capitainerie. Place Charlie quatorze, ponton C, cul à quai à la pendille, première place libre à bâbord en entrant. Pare-battages des deux bords, le marinier vous attend. À vous.',
+      task: ls ? 'Ponton d\u2019accueil attribué, le long du quai à l\u2019est. Collationnez, puis entrez au port.' : 'Place C 14 attribuée : cul à quai à la pendille, première place libre à bâbord en entrant. Collationnez, puis entrez au port.' },
+    { ask: 'Collationner (répéter les instructions)',
+      good: ls ? 'Ponton d\u2019accueil, le long du quai à l\u2019est, pare-battages côté quai. Bien compris, merci, ' + B + ', terminé.' : 'Place C 14, ponton C, cul à quai à la pendille, à bâbord en entrant. Bien compris, merci, ' + B + ', terminé.',
+      bad: ['OK merci, à tout de suite.', 'Bien reçu, terminé.'],
+      why: 'On répète les instructions reçues : la capitainerie vérifie ainsi qu\u2019il n\u2019y a pas d\u2019erreur sur la place.',
+      reply: 'Capitainerie, c\u2019est correct. Bonne arrivée, terminé.',
+      task: ls ? 'Entrez au port et accostez au ponton d\u2019accueil, le long du quai.' : 'Entrez dans le port et présentez la poupe à la place C 14, entre les deux pendilles magenta.' }];
+}
+let STEPS = buildSteps();
 function shuffle(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
 function composer() {
   const st = STEPS[radio.step];
-  if (!st) { vLog('Vous : (émission sans destinataire)', 'me'); toast('La capitainerie vous a déjà attribué votre place'); return; }
+  if (!st) { vLog('Vous : (émission sans destinataire)', 'me'); toast(mode === 'depart' ? 'La capitainerie a déjà noté votre départ' : 'La capitainerie vous a déjà attribué votre place'); return; }
   if (radio.ch === 16 && radio.step === 0 && !radio.wrong16) {
     radio.wrong16 = true; radio.err += 5; addEvent('Capitainerie appelée sur le canal 16 au lieu du 9', -5);
     vLog('Vous : appel de la capitainerie sur le 16', 'me');
@@ -838,9 +853,9 @@ function composer() {
       $('vdlg').hidden = true; vLog('Vous : « ' + txt + ' »', 'me');
       if (txt === st.good) {
         radio.step++; answer(st.reply, PORT.ch);
-        if (radio.step === 2) setTimeout(() => setTask('Place C 14 attribuée : cul à quai à la pendille, première place libre à bâbord en entrant. Collationnez, puis entrez au port.'), 2000);
+        if (st.task) setTimeout(() => setTask(st.task), 2000);
         if (radio.step === 3 && mode === 'vhf') setTimeout(finishVhf, 4200);
-        if (radio.step === 3) { addEvent('Arrivée annoncée en VHF, place attribuée et collationnée', 0); setTimeout(() => setTask('Entrez dans le port et présentez la poupe à la place C 14, entre les deux pendilles magenta.'), 2500); }
+        if (radio.step === 3) addEvent(mode === 'depart' ? 'Départ annoncé en VHF' : 'Arrivée annoncée en VHF, place attribuée et collationnée', 0);
       } else {
         radio.err += 3; addEvent('Message radio incomplet : « ' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + ' »', -3);
         answer(radio.step === 0 ? 'Station appelant la capitainerie, répétez votre nom, à vous.' : B + ', capitainerie, répétez votre message, à vous.', PORT.ch);

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ManaSail · Scénario Ostende – Blankenberge</title>
+<meta name="claude:search" content="Scénario au moteur sur la côte belge : quitter le bassin Mercator d'Ostende, demander le pont et l'écluse sur la VHF, attendre le feu vert, s'amarrer dans le sas et tenir les amarres pendant la bassinée, appeler le contrôle du port d'Ostende avant de sortir, longer la côte jusqu'à Blankenberge, appeler le port de plaisance et s'amarrer au ponton visiteurs. Sauvegarde et reprise, accélération du temps au large. Plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un skipper de la côte belge, pratique, qui connaît chaque éclusier.
+   IDEA: le plan d'eau d'Ostende vu d'en haut, du bassin en ville jusqu'à la mer du Nord.
+   PICTURE: quais en pierre, pont levant, sas d'écluse et ses feux, puis la côte et les estacades.
+   COLOUR and TYPE: eau vert-gris de mer du Nord, quais gris, feux rouge et vert, magenta pour vous ; Barlow.
+   LAYOUT: plan plein écran, VHF et manœuvres à droite, barre et moteur sous les pouces. */
+:root{--ink:#10232c;--pink:#c2187a;--panel:#0f1c22e8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#5b8a8f;font:16px/1.4 Barlow,system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 12px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:8px;right:288px;top:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}.top>*{pointer-events:auto}
+.pill{background:var(--panel);border-radius:10px;padding:5px 10px;display:grid;line-height:1.1}.pill span{font-size:11.5px;color:#9fc4cc;font-weight:600}.pill b{font:700 21px 'Barlow Condensed'}
+.top button{background:var(--panel);color:#fff;font-weight:600}
+.side{position:absolute;right:8px;top:8px;bottom:8px;width:272px;background:var(--panel);border-radius:14px;padding:10px;overflow:auto;display:grid;gap:8px;align-content:start}
+.side h3{margin:2px 0 0;font:600 12.5px Barlow;color:#9fc4cc}
+.mission{background:#fff;color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14.5px}.mission b{display:block;font:700 16px 'Barlow Condensed';color:var(--pink)}
+.act{background:#22343c;color:#fff;text-align:left;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px;width:100%}
+.act.ready{background:var(--pink)}.act.done{background:#1f6b40}
+.vlog{background:#0b1418;border-radius:10px;padding:8px;font:13px/1.45 ui-monospace,Menlo,monospace;color:#cfe7dd;max-height:170px;overflow:auto}
+.vlog .me{color:#ffd1ea}.vlog .them{color:#bff0d6}
+.ch{display:flex;gap:6px;align-items:center}.ch b{font:700 26px 'Barlow Condensed';min-width:46px;text-align:center;background:#0b1418;border-radius:8px;padding:2px 6px;color:#9fe8c0}
+.ch button{flex:1;background:#22343c;color:#fff;font-weight:700}
+.score{display:flex;justify-content:space-between;font-size:14px;color:#cfe0e6}.score b{font:700 20px 'Barlow Condensed';color:#fff}
+.helm{position:absolute;left:10px;bottom:10px;display:flex;gap:8px}.helm button{width:78px;height:78px;border-radius:16px;background:var(--panel);color:#fff;font:700 28px Barlow}.helm button.on{background:var(--pink)}
+.gas{position:absolute;right:292px;bottom:10px;background:var(--panel);border-radius:16px;padding:8px;display:grid;gap:6px;justify-items:center;width:120px}
+.gas span{font-size:12px;color:#9fc4cc;font-weight:600}.gas input{writing-mode:vertical-lr;direction:rtl;width:44px;height:140px;accent-color:#c2187a}.gas b{font:700 17px 'Barlow Condensed'}.gas button{background:#33464e;color:#fff;font-weight:700;width:100%}
+.zoom{position:absolute;left:10px;bottom:98px;display:grid;gap:6px}.zoom button{width:48px;background:var(--panel);color:#fff;font:700 22px Barlow}
+.msg{position:absolute;left:calc(50% - 140px);top:70px;transform:translateX(-50%);background:#0f1c22f0;border-radius:12px;padding:8px 16px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:min(560px,55vw)}
+.msg.on{opacity:1}.msg.bad{background:#a4261cf0}.msg.good{background:#1f7a46f0}
+.ov{position:absolute;inset:0;background:#0a1418b3;display:grid;place-items:center;padding:14px;z-index:5}.ov[hidden]{display:none}
+.card{background:#fbfaf6;color:var(--ink);border-radius:20px;padding:22px;max-width:760px;width:100%;max-height:92vh;overflow:auto}
+.card h2{margin:0 0 6px;font:700 32px/1.05 'Barlow Condensed'}.card p{margin:0 0 10px;color:#3d5560}.card ol{margin:6px 0 12px;padding-left:20px}.card li{margin:4px 0}
+.opts{display:grid;gap:8px;margin-top:8px}.opts button{background:#eef3f4;color:var(--ink);text-align:left;font-weight:600;min-height:50px;border:1px solid #cfdde2;line-height:1.35;padding:8px 12px}
+.go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:#fff;font-weight:700;min-height:52px;padding:0 22px}.ghost{background:#eef3f4;color:var(--ink);font-weight:600;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;border-radius:10px;padding:0 16px}
+.events{list-style:none;padding:0}.events li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8ea;padding:5px 0}.neg{color:#b02b1f}.pos{color:#1f7a46}
+.warn{font-size:13px;color:#6b5a44;background:#f6efe0;border-radius:10px;padding:8px 10px}
+.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;vertical-align:middle}
+@media (max-width:820px){.side{top:auto;height:44vh;width:auto;left:8px}.top{right:8px}.msg{left:50%}.helm{bottom:calc(44vh + 16px)}.gas{right:10px;bottom:calc(44vh + 16px)}.zoom{bottom:calc(44vh + 104px)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <button id="bQuit">← Sauver et quitter</button>
+  <div class="pill"><span>Vitesse</span><b id="iSpd">0,0 nd</b></div>
+  <div class="pill"><span>Cap</span><b id="iHdg">000°</b></div>
+  <div class="pill"><span>Vent</span><b>12 nd SO</b></div>
+  <div class="pill"><span>Distance</span><b id="iDist">–</b></div>
+  <button id="bTime">×1</button>
+</div>
+<div class="msg" id="msg"></div>
+<aside class="side" aria-label="Le bord">
+  <div class="mission" id="mission"><b>Étape</b><span></span></div>
+  <div class="score"><span>Score</span><b id="iScore">100</b></div>
+  <h3>VHF</h3>
+  <div class="ch"><button id="chD">CH ▼</button><b id="chO">16</b><button id="chU">CH ▲</button></div>
+  <button class="act" id="ptt"><span>Appeler sur ce canal</span><span>📻</span></button>
+  <div class="vlog" id="vlog"><div>Veille canal 16</div></div>
+  <h3>Manœuvres</h3>
+  <div id="acts" style="display:grid;gap:6px"></div>
+</aside>
+<div class="zoom"><button id="zIn" aria-label="Zoomer">+</button><button id="zOut" aria-label="Dézoomer">−</button></div>
+<div class="helm"><button id="bL" aria-label="Barre à bâbord">◀</button><button id="bR" aria-label="Barre à tribord">▶</button></div>
+<div class="gas"><span>Moteur</span><input type="range" id="gas" min="-100" max="100" step="5" value="0" aria-label="Moteur : avant en haut, arrière en bas"><b id="gasO">Point mort</b><button id="bN">Point mort</button></div>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Ostende – Blankenberge <span class="paid">Capt'n</span></h2>
+    <p id="bBoat"></p>
+    <ol>
+      <li><b>Bassin Mercator</b> : larguez et appelez l'écluse Mercator sur la <b>VHF 14</b> pour demander la sortie. Attendez le <b>feu vert</b> du pont puis de l'écluse.</li>
+      <li><b>Dans le sas</b> : amarrez-vous au mur, moteur au point mort, et <b>tenez les amarres</b> pendant la bassinée : le niveau baisse.</li>
+      <li>Au feu vert, sortez. Avant de quitter l'avant-port, appelez <b>Oostende Port Control sur le canal 9</b> et serrez le côté tribord du chenal.</li>
+      <li>En mer, longez la côte vers le nord-est, environ 8 milles. Accélération possible au large.</li>
+      <li>Avant les estacades de Blankenberge, appelez le port de plaisance sur la <b>VHF 23</b>. Ponton visiteurs à tribord après le bâtiment du club.</li>
+    </ol>
+    <p class="warn">Plan simplifié et pas à l'échelle dans le port : ne l'utilisez pas pour naviguer. Les canaux VHF sont ceux publiés par les ports ; vérifiez-les dans l'almanach avant de partir pour de vrai.</p>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="ghost" id="bNew" hidden>Recommencer à zéro</button><button class="primary" id="bGo">Larguer les amarres</button></div>
+  </div>
+</div>
+<div class="ov" id="dlg" hidden><div class="card" id="dlgBody"></div></div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="eTitle">Amarré à Blankenberge</h2><p id="eSub"></p>
+    <ul class="events" id="eEv"></ul>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bAgain">Refaire le scénario</button></div>
+  </div>
+</div>
+<script src="sim.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const S = Sim, KN = S.KN, D = Math.PI / 180, SAVE = 'manasail.scn.ostende', EXID = 'croisiere-ostende';
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const NAMES = { cata: 'catamaran de 42 pieds', roue: 'voilier de 38 pieds', franche: 'voilier de 25 pieds', horsbord: 'semi-rigide de 6 mètres' };
+const BK = (() => { let k = new URLSearchParams(location.search).get('boat'); if (!k) try { k = JSON.parse(localStorage.getItem('manasail.boat') || '""'); } catch (e) {} return NAMES[k] ? k : 'roue'; })();
+const SPEC = S.SPECS[BK];
+// ---------- plan : nord en haut, mètres. Ostende en bas, la mer au nord ----------
+const W2 = 9; // demi-largeur du chenal du pont et du sas
+const BRIDGE = { y: 20 }, LOCK = { y0: 70, y1: 170 }; // portes amont (côté bassin) et aval (côté mer)
+const PIER_Y = 900, CH_W = 60; // estacades d'Ostende
+const COAST = { o: { x: 60, y: PIER_Y - 120 }, d: { x: Math.sin(55 * D), y: Math.cos(55 * D) } }; // côte vers le nord-est
+const n = { x: -COAST.d.y, y: COAST.d.x }; // normale vers le large
+const BK_D = 14800; // distance d'Ostende à Blankenberge le long de la côte (≈ 8 milles)
+const BL = { x: COAST.o.x + COAST.d.x * BK_D, y: COAST.o.y + COAST.d.y * BK_D }; // pied des estacades de Blankenberge
+const along = p => (p.x - COAST.o.x) * COAST.d.x + (p.y - COAST.o.y) * COAST.d.y, off = p => (p.x - COAST.o.x) * n.x + (p.y - COAST.o.y) * n.y;
+// zones d'eau (rectangles en repère monde) pour le port d'Ostende
+const WATER = [
+  { x0: -70, x1: 70, y0: -150, y1: 0 },              // bassin Mercator
+  { x0: -W2, x1: W2, y0: 0, y1: LOCK.y0 },            // passage du pont
+  { x0: -W2, x1: W2, y0: LOCK.y0, y1: LOCK.y1 },      // sas
+  { x0: -W2 - 3, x1: W2 + 3, y0: LOCK.y1, y1: 300 },  // sortie d'écluse
+  { x0: -CH_W, x1: CH_W, y0: 300, y1: PIER_Y + 10 },  // avant-port
+];
+// Blankenberge : chenal entre estacades (perpendiculaire à la côte) puis bassin
+const blPt = (a, o) => ({ x: BL.x + COAST.d.x * a + n.x * o, y: BL.y + COAST.d.y * a + n.y * o });
+const VISIT = { a: 30, o: -330 }; // ponton visiteurs (repère local Blankenberge : a le long de la côte, o vers le large)
+function inWater(p) {
+  if (along(p) > BK_D - 400) { // repère local de Blankenberge
+    const a = along(p) - BK_D, o = off(p);
+    if (o > 0) return true; // au large
+    if (o > -260 && Math.abs(a) < 22) return true; // chenal entre estacades
+    if (o <= -260 && o > -420 && a > -70 && a < 90) return true; // bassin
+    return false;
+  }
+  if (p.y > PIER_Y) return off(p) > 0 || (Math.abs(p.x) < CH_W && p.y < PIER_Y + 40);
+  return WATER.some(r => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1);
+}
+// ---------- état ----------
+let st, b, ctrl, steer = 0, paused = true, speed = 1, zoom = 2.2, started = false, msgT, last = 0, ch = 16, saveTick = 0;
+const env = { wind: S.windVector(225, 12), current: S.currentVector(55, 0.3), gusts: 0.2 };
+function fresh() { return { step: 1, t: 0, x: 30, y: -100, psi: 0, score: 100, ev: [], cool: {}, bridgeT: null, lockT: null, lockPhase: 'closed', inLock: false, tended: false, called: {}, levelDrop: 0, done: false }; }
+function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 3000); }
+function add(txt, pts) { st.ev.push({ txt, pts }); st.score = Math.max(0, st.score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
+function once(k, cd, fn) { if ((st.cool[k] ?? -1e9) + cd <= st.t) { st.cool[k] = st.t; fn(); } }
+function vlog(t, c) { const d = document.createElement('div'); d.className = c; d.textContent = t; $('vlog').prepend(d); }
+function speak(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-BE'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+function reply(t, delay = 1500) { setTimeout(() => { vlog(t, 'them'); speak(t); }, delay); }
+function save() { if (!started || !st || st.done) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...st, x: b.x, y: b.y, psi: b.psi })); } catch (e) {} }
+// ---------- feux du pont et de l'écluse ----------
+// pont : vert 30 s après la demande sur le 14 ; écluse : porte amont ouverte puis bassinée puis porte aval
+function signals() {
+  const t = st.t;
+  const bridge = st.bridgeT !== null && t > st.bridgeT + 25 && t < st.bridgeT + 400 ? 'green' : 'red';
+  let up = 'red', down = 'red';
+  if (st.lockPhase === 'inbound' && t > st.lockT + 30) up = 'green';
+  if (st.lockPhase === 'out') down = 'green';
+  return { bridge, up, down };
+}
+// ---------- dialogues VHF ----------
+const BNAME = 'MANA';
+const CALLS = {
+  14: { need: 1, title: 'Écluse Mercator, canal 14', good: 'Mercator, Mercator, ici ' + BNAME + ', ' + NAMES[BK] + ' au bassin, nous demandons le pont et l\u2019écluse pour sortir vers la mer, à vous.', bad: ['Allô, vous pouvez ouvrir ?', BNAME + ' pour Mercator, c\u2019est quand la prochaine marée ?'], reply: BNAME + ', Mercator. Le pont ouvre dans une demi-minute, puis entrez dans le sas au feu vert, amarrez-vous à tribord. À vous.', on: () => { st.bridgeT = st.t; st.lockPhase = 'inbound'; st.lockT = st.t; st.step = 2; } },
+  9: { need: 4, title: 'Oostende Port Control, canal 9', good: 'Oostende Port Control, ici ' + BNAME + ', ' + NAMES[BK] + ', sortie de l\u2019écluse Mercator, je quitte le port vers Blankenberge, à vous.', bad: ['Port Control, quel temps fait-il ?', 'On sort, salut.'], reply: BNAME + ', Oostende Port Control. Un ferry entre dans dix minutes, serrez le côté tribord du chenal. Bonne route, à vous.', on: () => { st.called[9] = true; } },
+  23: { need: 6, title: 'Jachthaven Blankenberge, canal 23', good: 'Blankenberge, ici ' + BNAME + ', ' + NAMES[BK] + ', nous arrivons dans cinq minutes, nous demandons une place visiteur pour une nuit, à vous.', bad: ['On arrive, vous avez de la place ?', 'Blankenberge, il y a une fête ce soir ?'], reply: BNAME + ', Blankenberge. Ponton visiteurs à tribord après le bâtiment du club, à couple de personne. Bienvenue, à vous.', on: () => { st.called[23] = true; st.step = 7; } },
+};
+function callOnCh() {
+  if (ch === 16) { vlog('Vous : appel sur le 16', 'me'); reply('Station appelant, dégagez sur le canal de travail du port.'); return; }
+  const c = CALLS[ch];
+  if (!c) { vlog('Vous : appel sur le canal ' + ch, 'me'); setTimeout(() => msg('Pas de réponse sur le canal ' + ch + ' : vérifiez le canal dans le briefing'), 1500); return; }
+  if (ch === 14 && st.bridgeT !== null) { msg('L\u2019écluse vous a déjà répondu'); return; }
+  const opts = [c.good, ...c.bad].sort(() => Math.random() - .5);
+  dialog(c.title, 'Qu\u2019annoncez-vous ?', opts.map(o => ['« ' + o + ' »', () => {
+    vlog('Vous : « ' + o + ' »', 'me');
+    if (o === c.good) { reply(c.reply); c.on(); setTask(); }
+    else { add('Message radio incomplet sur le ' + ch, -3); reply('Station appelant, répétez votre message en entier, à vous.'); }
+  }]));
+}
+// ---------- déroulé ----------
+const STEPS = {
+  1: 'Amarré au bassin Mercator. Appelez l\u2019écluse Mercator sur le canal 14 pour demander la sortie.',
+  2: 'Attendez le feu vert du pont, passez-le doucement, puis entrez dans le sas au feu vert.',
+  3: 'Dans le sas : approchez le mur tribord, moteur au point mort, puis « Amarrer au mur du sas ».',
+  4: 'Bassinée en cours : tenez les amarres (choquez au fur et à mesure que le niveau baisse).',
+  5: 'Porte aval ouverte, feu vert : larguez et sortez. Appelez Oostende Port Control (canal 9) avant les estacades.',
+  6: 'En mer : cap au nord-est le long de la côte, à bonne distance de la plage. Appelez Blankenberge (canal 23) avant l\u2019entrée.',
+  7: 'Entrez entre les estacades de Blankenberge, puis accostez au ponton visiteurs, à tribord dans le bassin.',
+};
+function setTask() { $('mission').querySelector('span').textContent = STEPS[st.step] || ''; renderActs(); }
+function renderActs() {
+  const box = $('acts'); const it = [];
+  if (st.step === 3) it.push(['lockMoor', 'Amarrer au mur du sas', inLockNearWall() && sog() < 0.4 ? 'ready' : '']);
+  if (st.step === 4) it.push(['tend', st.tended ? 'Amarres tenues ✓' : 'Tenir les amarres (choquer)', st.tended ? 'done' : 'ready']);
+  if (st.step === 5 && st.inLock) it.push(['unmoor', 'Larguer les amarres du sas', signals().down === 'green' ? 'ready' : '']);
+  if (st.step === 7) it.push(['visit', 'Amarrer au ponton visiteurs', nearVisit() && sog() < 0.4 ? 'ready' : '']);
+  const k = it.map(i => i.join()).join('|'); if (box.dataset.k === k) return; box.dataset.k = k;
+  box.innerHTML = it.map(([a, n2, c]) => '<button class="act ' + c + '" data-a="' + a + '"><span>' + n2 + '</span></button>').join('') || '<span style="font-size:13px;color:#9fc4cc">Rien à faire pour l\u2019instant</span>';
+  for (const x of box.querySelectorAll('[data-a]')) x.onclick = () => act(x.dataset.a);
+}
+const sog = () => { const g = S.groundVelocity(b, env); return Math.hypot(g.x, g.y); };
+function inLockNearWall() { return b.y > LOCK.y0 + 5 && b.y < LOCK.y1 - 5 && b.x + SPEC.B / 2 > W2 - 1.6; }
+function nearVisit() { const p = blPt(VISIT.a, VISIT.o); return Math.hypot(b.x - p.x, b.y - p.y) < SPEC.L / 2 + 6; }
+function act(a) {
+  if (a === 'lockMoor') {
+    if (!inLockNearWall()) { msg('Approchez-vous du mur tribord du sas', 'bad'); return; }
+    if (sog() > 0.4) { msg('Trop vite pour passer les amarres', 'bad'); return; }
+    if (Math.abs(+$('gas').value) > 5) add('Moteur embrayé pendant l\u2019amarrage dans le sas', -3);
+    st.inLock = true; st.step = 4; st.lockPhase = 'filling'; st.lockT = st.t; st.tended = false; b.u = b.v = b.r = 0;
+    msg('Amarré au mur. Les portes se ferment, la bassinée commence', 'good'); setTask();
+  }
+  if (a === 'tend') { st.tended = true; renderActs(); }
+  if (a === 'unmoor') { if (signals().down !== 'green') { msg('Attendez le feu vert de la porte aval', 'bad'); return; } st.inLock = false; msg('Amarres larguées, sortez du sas', 'good'); renderActs(); }
+  if (a === 'visit') {
+    if (!nearVisit()) { msg('Plus près du ponton visiteurs', 'bad'); return; }
+    if (sog() > 0.4) { msg('Trop vite pour amarrer', 'bad'); return; }
+    if (!st.called[23]) add('Arrivée à Blankenberge sans s\u2019être annoncé sur le 23', -5);
+    finish();
+  }
+}
+function dialog(title, txt, opts) {
+  $('dlgBody').innerHTML = '<h2>' + title + '</h2><p>' + txt + '</p><div class="opts">' + opts.map((o, i) => '<button data-i="' + i + '">' + o[0] + '</button>').join('') + '</div><div class="go"><button class="ghost" id="dlgX">Annuler</button></div>';
+  for (const x of $('dlgBody').querySelectorAll('[data-i]')) x.onclick = () => { $('dlg').hidden = true; paused = false; opts[+x.dataset.i][1](); };
+  $('dlgX').onclick = () => { $('dlg').hidden = true; paused = false; }; $('dlg').hidden = false; paused = true;
+}
+function finish() {
+  st.done = true; paused = true;
+  const s2 = st.score, stars = s2 >= 90 ? 3 : s2 >= 70 ? 2 : s2 >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || s2 > o.best) p[EXID] = { best: s2, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); localStorage.removeItem(SAVE); } catch (e) {}
+  $('eTitle').textContent = stars >= 2 ? 'Amarré à Blankenberge, belle traversée' : 'Amarré à Blankenberge';
+  $('eSub').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' · ' + s2 + ' points · ' + Math.round(st.t / 60) + ' min de navigation';
+  $('eEv').innerHTML = (st.ev.length ? st.ev : [{ txt: 'Sans faute', pts: 0 }]).map(e => '<li><span>' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
+  $('end').hidden = false;
+}
+// ---------- simulation ----------
+function step(dt) {
+  st.t += dt;
+  const g = +$('gas').value / 100;
+  const sigs = signals();
+  if (st.inLock) { // amarré dans le sas : le bateau suit le mur
+    b.u = b.v = b.r = 0; b.x = W2 - SPEC.B / 2 - 0.4; b.psi = 0;
+    if (st.step === 4) {
+      st.levelDrop = Math.min(3, (st.t - st.lockT) / 20);
+      if (!st.tended && st.t - st.lockT > 15) once('pendu', 999, () => add('Amarres tournées sans être choquées : le bateau reste pendu au mur pendant la bassinée', -15));
+      if (st.t - st.lockT > 60) { st.step = 5; st.lockPhase = 'out'; msg('Bassinée terminée, porte aval ouverte : feu vert', 'good'); setTask(); }
+    }
+  } else {
+    ctrl.throttle = SPEC.engines.map(() => g); ctrl.rudder += (steer - ctrl.rudder) * Math.min(1, dt * 4);
+    const prev = { x: b.x, y: b.y, psi: b.psi };
+    S.step(b, ctrl, env, st.t, dt);
+    // obstacles : terre, pont fermé, portes de l'écluse fermées
+    const corners = S.corners(b);
+    let hit = corners.some(p => !inWater(p)) ? 'le quai' : null;
+    const crossing = (y0) => corners.some(p => p.y > y0 - 1 && p.y < y0 + 1);
+    if (!hit && sigs.bridge === 'red' && crossing(BRIDGE.y)) hit = 'le pont fermé';
+    if (!hit && (st.lockPhase === 'closed' || (sigs.up === 'red' && st.step < 3)) && crossing(LOCK.y0) && b.y < LOCK.y0 + 4) hit = 'la porte amont';
+    if (!hit && st.step < 5 && crossing(LOCK.y1)) hit = 'la porte aval';
+    if (hit) {
+      const sp = sog() / KN; Object.assign(b, prev); b.u *= -0.3; b.v *= -0.3; b.r *= -0.3;
+      if (sp > 1) once('hit' + hit, 10, () => add('Choc contre ' + hit + ' à ' + fmt(sp) + ' nd', -15));
+      else once('touch' + hit, 20, () => msg('Contact léger avec ' + hit + ' : écartez-vous'));
+    }
+    // passages sur feu rouge
+    if (sigs.bridge === 'red' && st.bridgeT !== null && b.y > BRIDGE.y - 2 && b.y < BRIDGE.y + 2) once('redB', 60, () => add('Passage du pont au feu rouge', -10));
+    if (st.step === 2 && b.y > LOCK.y0 + 6) { if (sigs.up === 'red') add('Entrée dans le sas au feu rouge', -10); st.step = 3; setTask(); }
+    if (st.step === 5 && b.y > LOCK.y1 + 15) { st.step = 51; }
+    if (st.step === 51 && b.y > PIER_Y) { if (!st.called[9]) add('Sortie du port sans appeler Oostende Port Control (canal 9)', -5); st.step = 6; setTask(); }
+    if (st.step === 5 || st.step === 51) { if (b.y > 300 && b.x < -CH_W * 0.2) once('stb', 60, () => add('Côté bâbord du chenal : serrez à tribord', -3)); }
+    // vitesse dans le port
+    if (b.y < PIER_Y && sog() / KN > 6) once('v6', 45, () => add('Trop vite dans le port', -3));
+    if (st.step >= 6 && off(b) > 0 && off(b) < 200 && along(b) > 300 && along(b) < BK_D - 400) once('plage', 90, () => add('Trop près de la plage : la bande des 300 m est réservée', -5));
+    if (st.step === 6 && along(b) > BK_D - 350 && off(b) < 150) { if (!st.called[23]) add('Entrée à Blankenberge sans appel sur le 23', -5); st.step = 7; setTask(); }
+  }
+  if (speed > 1 && (b.y < PIER_Y + 200 || along(b) > BK_D - 700)) setSpeed(1);
+}
+// ---------- dessin ----------
+let Wd, Hd, dpr;
+function resize() { dpr = devicePixelRatio || 1; Wd = cv.clientWidth; Hd = cv.clientHeight; cv.width = Wd * dpr; cv.height = Hd * dpr; }
+addEventListener('resize', resize); resize();
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sideW = Wd > 820 ? 280 : 0, cxW = (Wd - sideW) / 2, cyH = Wd > 820 ? Hd * 0.55 : Hd * 0.3;
+  const T = (x, y) => [cxW + (x - b.x) * zoom, cyH - (y - b.y) * zoom];
+  cx.fillStyle = '#b9b4a6'; cx.fillRect(0, 0, Wd, Hd);
+  // mer au large (au nord de la côte)
+  const far = 60000, c0 = { x: COAST.o.x - COAST.d.x * far, y: COAST.o.y - COAST.d.y * far }, c1 = { x: COAST.o.x + COAST.d.x * far, y: COAST.o.y + COAST.d.y * far };
+  cx.fillStyle = '#5b8a8f'; cx.beginPath(); [c0, c1, { x: c1.x + n.x * far, y: c1.y + n.y * far }, { x: c0.x + n.x * far, y: c0.y + n.y * far }].forEach((p, i) => { const q = T(p.x, p.y); i ? cx.lineTo(...q) : cx.moveTo(...q); }); cx.fill();
+  // plage
+  cx.strokeStyle = '#e8d6a6'; cx.lineWidth = Math.max(3, 40 * zoom); cx.beginPath(); cx.moveTo(...T(c0.x - n.x * 20, c0.y - n.y * 20)); cx.lineTo(...T(c1.x - n.x * 20, c1.y - n.y * 20)); cx.stroke();
+  // bassins d'Ostende
+  cx.fillStyle = '#5b8a8f'; for (const r of WATER) { const [x0, y0] = T(r.x0, r.y1), [x1, y1] = T(r.x1, r.y0); cx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  // niveau du sas pendant la bassinée
+  if (st.levelDrop) { const [x0, y0] = T(-W2, LOCK.y1), [x1, y1] = T(W2, LOCK.y0); cx.fillStyle = 'rgba(20,40,45,' + (st.levelDrop / 10) + ')'; cx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  // pont et portes
+  const sg = signals();
+  const bar = (y, open, col) => { const [x0, py] = T(-W2 - 4, y), [x1] = T(W2 + 4, y); cx.fillStyle = open ? 'rgba(80,80,80,.35)' : '#59585a'; cx.fillRect(x0, py - Math.max(2, 1.2 * zoom), x1 - x0, Math.max(4, 2.4 * zoom)); const [lx, ly] = T(W2 + 6, y); cx.fillStyle = col === 'green' ? '#2bd96b' : '#ff3b30'; cx.beginPath(); cx.arc(lx, ly, Math.max(4, 1.6 * zoom), 0, 7); cx.fill(); };
+  bar(BRIDGE.y, sg.bridge === 'green', sg.bridge); bar(LOCK.y0, sg.up === 'green' || st.step >= 3 && st.step < 5 ? false : sg.up === 'green', st.step >= 3 ? 'red' : sg.up); bar(LOCK.y1, sg.down === 'green', sg.down);
+  cx.fillStyle = '#2b3a40'; cx.font = '600 12px Barlow'; cx.textAlign = 'left';
+  const lab = (t, x, y) => { const [px, py] = T(x, y); cx.fillText(t, px, py); };
+  lab('Bassin Mercator', -60, -20); lab('Pont', W2 + 10, BRIDGE.y - 3); lab('Écluse Mercator · VHF 14', W2 + 10, (LOCK.y0 + LOCK.y1) / 2); lab('Avant-port · Port Control VHF 9', CH_W + 8, 500); lab('Estacades d\u2019Ostende', CH_W + 8, PIER_Y);
+  // estacades d'Ostende
+  cx.strokeStyle = '#6b6a66'; cx.lineWidth = Math.max(3, 4 * zoom); for (const sx of [-CH_W, CH_W]) { cx.beginPath(); cx.moveTo(...T(sx, PIER_Y - 200)); cx.lineTo(...T(sx, PIER_Y + 40)); cx.stroke(); }
+  // Blankenberge : estacades, chenal, bassin
+  { const poly = [blPt(-70, -420), blPt(90, -420), blPt(90, -260), blPt(22, -260), blPt(22, 0), blPt(-22, 0), blPt(-22, -260), blPt(-70, -260)]; cx.fillStyle = '#5b8a8f'; cx.beginPath(); poly.forEach((p, i) => { const q = T(p.x, p.y); i ? cx.lineTo(...q) : cx.moveTo(...q); }); cx.fill();
+    cx.strokeStyle = '#6b6a66'; cx.lineWidth = Math.max(3, 4 * zoom); for (const a of [-22, 22]) { cx.beginPath(); cx.moveTo(...T(blPt(a, -260).x, blPt(a, -260).y)); cx.lineTo(...T(blPt(a, 80).x, blPt(a, 80).y)); cx.stroke(); }
+    const v = blPt(VISIT.a, VISIT.o), v2 = blPt(VISIT.a + 30, VISIT.o); cx.strokeStyle = '#c2187a'; cx.lineWidth = Math.max(3, 1.5 * zoom); cx.beginPath(); cx.moveTo(...T(v.x, v.y)); cx.lineTo(...T(v2.x, v2.y)); cx.stroke();
+    const lb = blPt(40, 40); lab('Blankenberge · VHF 23', lb.x, lb.y); const lv = blPt(VISIT.a, VISIT.o + 14); lab('ponton visiteurs', lv.x, lv.y); }
+  { const p = { x: COAST.o.x + COAST.d.x * 5000 - n.x * 400, y: COAST.o.y + COAST.d.y * 5000 - n.y * 400 }; cx.font = 'italic 600 14px Barlow'; lab('Bredene · De Haan', p.x, p.y); const q = { x: COAST.o.x + COAST.d.x * 10500 - n.x * 400, y: COAST.o.y + COAST.d.y * 10500 - n.y * 400 }; lab('Wenduine', q.x, q.y); }
+  // bateau
+  { const [x, y] = T(b.x, b.y); cx.save(); cx.translate(x, y); cx.rotate(b.psi); const L = Math.max(10, SPEC.L * zoom), B = Math.max(4, SPEC.B * zoom);
+    cx.fillStyle = '#fff'; cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -L / 2); cx.bezierCurveTo(B * 0.62, -L * 0.3, B / 2, L * 0.25, B * 0.42, L / 2); cx.lineTo(-B * 0.42, L / 2); cx.bezierCurveTo(-B / 2, L * 0.25, -B * 0.62, -L * 0.3, 0, -L / 2); cx.closePath(); cx.fill(); cx.stroke(); cx.restore(); }
+  // flèche vers Blankenberge en mer
+  if (st.step >= 6 && st.step < 7 || st.step === 51) { const tg = blPt(0, 200), [bx, by] = T(b.x, b.y), a = Math.atan2(tg.x - b.x, tg.y - b.y); cx.strokeStyle = 'rgba(194,24,122,.7)'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(bx + Math.sin(a) * 120, by - Math.cos(a) * 120); cx.stroke(); cx.setLineDash([]); }
+}
+function ui() {
+  $('iSpd').textContent = fmt(sog() / KN) + ' nd'; $('iHdg').textContent = String(Math.round(((b.psi / D) % 360 + 360) % 360)).padStart(3, '0') + '°';
+  const dd = Math.hypot(blPt(0, 0).x - b.x, blPt(0, 0).y - b.y) / 1852; $('iDist').textContent = fmt(dd) + ' M';
+  $('iScore').textContent = st.score; $('chO').textContent = String(ch).padStart(2, '0');
+  const g = +$('gas').value / 100; $('gasO').textContent = Math.abs(g) < 0.05 ? 'Point mort' : (g > 0 ? 'AV ' : 'AR ') + Math.round(Math.abs(g) * 100) + ' %';
+}
+function loop(ts) {
+  const real = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+  if (!paused && st && !st.done) { let l = real * speed; while (l > 0) { const dt = Math.min(0.05, l); l -= dt; step(dt); } if ((saveTick += real) > 10) { saveTick = 0; save(); } }
+  if (b) { draw(); ui(); renderActs(); }
+  requestAnimationFrame(loop);
+}
+// ---------- commandes ----------
+function setSpeed(v) { speed = v; $('bTime').textContent = '×' + v; }
+$('bTime').onclick = () => { const nx = [1, 4, 10, 30][([1, 4, 10, 30].indexOf(speed) + 1) % 4]; if (nx > 1 && (b.y < PIER_Y + 200 || along(b) > BK_D - 700)) { msg('Accélération seulement au large'); return; } setSpeed(nx); };
+const hold = (el, v) => { el.addEventListener('pointerdown', e => { e.preventDefault(); steer = v; el.classList.add('on'); }); const o = () => { if (steer === v) steer = 0; el.classList.remove('on'); }; el.addEventListener('pointerup', o); el.addEventListener('pointercancel', o); el.addEventListener('pointerleave', o); };
+hold($('bL'), -1); hold($('bR'), 1);
+$('bN').onclick = () => { $('gas').value = 0; };
+const CHS = [6, 9, 12, 14, 16, 23, 67, 72];
+$('chU').onclick = () => { ch = CHS[(CHS.indexOf(ch) + 1) % CHS.length]; }; $('chD').onclick = () => { ch = CHS[(CHS.indexOf(ch) - 1 + CHS.length) % CHS.length]; };
+$('ptt').onclick = callOnCh;
+$('zIn').onclick = () => { zoom = Math.min(6, zoom * 1.5); }; $('zOut').onclick = () => { zoom = Math.max(0.02, zoom / 1.5); };
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === 'ArrowUp') $('gas').value = Math.min(100, +$('gas').value + 10); if (e.key === 'ArrowDown') $('gas').value = Math.max(-100, +$('gas').value - 10); if (e.key === ' ') { e.preventDefault(); $('gas').value = 0; } });
+addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
+$('bQuit').onclick = () => { save(); location.href = 'index.html'; };
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+ctrl = { throttle: SPEC.engines.map(() => 0), rudder: 0 };
+function begin(sv) {
+  st = sv || fresh(); started = true;
+  b = S.makeBoat(SPEC, { x: st.x, y: st.y, headingDeg: (st.psi || 0) / D }); b.psi = st.psi || 0;
+  $('brief').hidden = true; $('end').hidden = true; paused = false; setSpeed(1); $('acts').dataset.k = ''; setTask();
+  msg(sv ? 'Reprise : ' + (STEPS[st.step] || '').split('.')[0] : 'Moteur en marche, au bassin Mercator');
+}
+$('bBoat').textContent = 'Au moteur, à bord de votre ' + NAMES[BK] + '. Vent de sud-ouest 12 nœuds, courant de flot vers le nord-est.';
+const sv = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } })();
+if (sv && !sv.done) { $('bGo').textContent = 'Reprendre'; $('bNew').hidden = false; }
+$('bGo').onclick = () => begin(sv && !sv.done ? sv : null);
+$('bNew').onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
+$('bAgain').onclick = () => { $('end').hidden = true; begin(null); };
+st = fresh(); b = S.makeBoat(SPEC, { x: st.x, y: st.y, headingDeg: 0 }); requestAnimationFrame(loop);
+window.__os = { get st() { return st; }, get b() { return b; }, step, act, setCh(v) { ch = v; }, CALLS, blPt, VISIT, along, off, BK_D, save, LOCK, W2 };
+}
+</script>
+</body>
+</html>
