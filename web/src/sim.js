@@ -199,7 +199,8 @@ const Sim = (() => {
       neighbours, opposite, pendilles,
       target: { x: 0, w: SLOT_W + 3, sinker: { x: 0, y: -30 } },
       bollards: [{ x: -3.6, y: 0 }, { x: 3.6, y: 0 }],
-      start: { x: -34, y: -36, headingDeg: 90, u: 0.6 },
+      start: { x: -47, y: -34, headingDeg: 90, u: 0.3 },
+      entranceX: -40, // ligne d'entrée du port (feu rouge au nord, vert au sud)
     };
   }
 
@@ -208,7 +209,7 @@ const Sim = (() => {
     for (const p of c) {
       if (p.y > m.quayY) hits.push('le quai');
       else if (p.y < m.oppositeQuayY) hits.push('le ponton d’en face');
-      else if (p.x < m.xMin - 10 || p.x > m.xMax + 10) hits.push('la digue');
+      else if (p.x < m.xMin - 22 || p.x > m.xMax + 22) hits.push('la digue');
     }
     for (const n of m.neighbours.concat(m.opposite)) if (polysOverlap(c, rectPoly(n.rect))) hits.push(n.kind === 'cata' ? 'le catamaran voisin' : 'le voilier voisin');
     return [...new Set(hits)];

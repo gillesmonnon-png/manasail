@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Simulateur 2D de manœuvre de port pour catamaran de croisière, vu du dessus comme une carte marine. On pilote deux moteurs et la barre pour s'amarrer cul à quai à la pendille, avec vent, rafales, courant et chargement réglables, puis on passe les amarres et on reprend la pendille. Prototype de jeu d'entraînement nautique avec score, instruments et débriefing.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
 /* VOICE: un poste de pilotage sérieux et calme, comme une passerelle de nuit bien rangée.
    IDEA: une carte marine SHOM vue du dessus, à côté d'un panneau d'instruments de cockpit.
@@ -42,6 +42,25 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
 .toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#132028f0;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;max-width:min(560px,90%);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 .toast.on{opacity:1}.toast.bad{background:#a52a1ff0}.toast.good{background:#1f7a46f0}
 .task{position:absolute;left:10px;bottom:10px;background:#132028e6;color:#e9f3f5;border-radius:12px;padding:10px 14px;max-width:min(460px,70%);font-size:15px}
+.vhf{position:absolute;right:10px;bottom:10px;width:min(360px,calc(100% - 20px));background:linear-gradient(#1b1f22,#121517);border:1px solid #33393e;border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 14px 34px #0009;color:#e9eef0;z-index:3}
+.vhf[hidden]{display:none}
+.vlcd{background:linear-gradient(#d6c27a,#bfa95c);color:#1f1a08;border-radius:10px;padding:6px 10px;font-family:'Share Tech Mono',ui-monospace,monospace;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;box-shadow:inset 0 2px 8px #0006}
+.vch{font-size:52px;line-height:.9;grid-row:span 2}
+.vinfo{font-size:12.5px}
+.vflags{display:flex;gap:5px;margin-bottom:2px}.vflags span{border:1.3px solid #1f1a08;border-radius:3px;padding:0 3px;opacity:.18}.vflags span.on{opacity:1}
+.vmsg{grid-column:1/-1;font-size:14px;border-top:1px dashed #1f1a0855;padding-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vkeys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.vkeys button{background:linear-gradient(#3a4146,#2a2f33);color:#e9eef0;font-weight:700;font-size:13.5px;padding:0 4px;box-shadow:0 2px 0 #0b0d0e}
+.vkeys button.on{background:linear-gradient(#5d4a12,#45360b);color:#ffd36a}
+.vptt{min-height:64px;border-radius:12px;background:linear-gradient(#2f363b,#22272b);border:2px solid #444c52;color:#e9eef0;font-weight:700;font-size:17px;touch-action:none}
+.vptt small{display:block;font-weight:500;font-size:12px;color:#9aa8af}
+.vptt.tx{background:linear-gradient(#7d1610,#5a0f0b);border-color:#ff6a5d}.vptt.rx{border-color:#2f9e5b}
+.vlog{max-height:120px;overflow-y:auto;font-size:13.5px;display:flex;flex-direction:column-reverse;gap:4px}
+.vlog div{background:#1e2428;border-radius:8px;padding:5px 8px}.vlog .them{border-left:3px solid #2f9e5b}.vlog .me{border-left:3px solid #c2187a}
+.vlog .muted{background:none;color:#7f8f96;padding:0}
+#btnVhf[aria-pressed=true]{background:#5d4a12;color:#ffd36a}
+.guide{background:#fff6dc;border:1px solid #ecd9a0;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
+.guide b{display:block;color:#7a5a00;margin-bottom:2px}
 .task b{display:block;font:600 12px Barlow;color:#8fb3bf;letter-spacing:.02em;margin-bottom:2px}
 </style>
 <div class="app">
@@ -53,11 +72,18 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
       <button id="vMap" aria-pressed="false">Carte</button>
       <button id="vBoat" aria-pressed="true">Bateau</button>
     </div>
+    <button class="icon" id="btnVhf" aria-pressed="false">VHF</button>
     <button class="icon" id="btnSound" aria-label="Son">Son : oui</button>
     <button class="icon" id="btnPause">Pause</button>
   </div>
   <div class="toast" id="toast"></div>
   <div class="task" id="task"><b>Mission</b><span id="taskTxt">Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.</span></div>
+  <div class="vhf" id="vhf" hidden>
+    <div class="vlcd"><div class="vch" id="vCh">16</div><div class="vinfo"><div class="vflags"><span id="vHi" class="on">25W</span><span id="vLo">1W</span><span id="vDw">DW</span><span id="vTx">TX</span><span id="vRx">RX</span></div><div id="vName">MANA · MMSI 205123456</div></div><div class="vmsg" id="vMsg">VEILLE CANAL 16</div></div>
+    <div class="vkeys"><button id="vDown">CH ▼</button><button id="vUp">CH ▲</button><button id="v16">16/9</button><button id="vHL">H/L</button><button id="vDwB">DW</button><button id="vClose" aria-label="Replier la VHF">▾</button></div>
+    <button class="vptt" id="vPtt">ALTERNAT<small>maintenir pour parler</small></button>
+    <div class="vlog" id="vLog"><div class="muted">Trafic radio</div></div>
+  </div>
 </main>
 
 <style>
@@ -173,6 +199,8 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
 .events li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #dde7ea;font-size:15px}
 .events li b{white-space:nowrap}.events .neg{color:#b02b1f}.events .pos{color:#1f7a46}
 .tips li{margin:6px 0}
+#vdlgBody .opts{display:grid;gap:8px;margin-top:10px}#vdlgBody .chip{min-height:52px;padding:10px 14px;line-height:1.35}
+#vdlgBody h2{font-size:28px}
 .note{font-size:13px;color:#4c6470;margin-top:12px}
 </style>
 <div class="ov" id="brief">
@@ -198,10 +226,10 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
         <label class="check"><input type="checkbox" id="p1">Pare-battages en place des deux bords, à hauteur des voisins</label>
         <label class="check"><input type="checkbox" id="p2">Amarres arrière préparées, lovées, tournées à bord</label>
         <label class="check"><input type="checkbox" id="p3">Équipier à l'avant avec la gaffe, prêt pour la pendille</label>
-        <label class="check"><input type="checkbox" id="p4">Arrivée annoncée à la capitainerie (VHF canal du port), place attribuée</label>
+        <div class="guide"><b>Guide du port · Port École</b>Capitainerie : VHF <strong>canal 9</strong>, 7 h à 21 h. Appelez avant de franchir l'entrée du port, avec la longueur, la largeur et le tirant d'eau du bateau. Le canal 16 sert à la veille, à la détresse et au premier appel : on n'y bavarde pas.</div>
         <details><summary>Rappel de la manœuvre en 7 étapes</summary><ol>
           <li>Préparer le bateau avant l'entrée : pare-battages, amarres, gaffe.</li>
-          <li>S'annoncer à la capitainerie et attendre l'attribution de la place.</li>
+          <li>Appeler la capitainerie en VHF sur le canal du port et attendre l'attribution de la place.</li>
           <li>Repérer la place, les pendilles et le vent. Se présenter en marche arrière, à 0,5 nœud maximum.</li>
           <li>Diriger avec les moteurs plutôt qu'avec la barre : un moteur en avant, l'autre en arrière pour pivoter.</li>
           <li>À 1 ou 2 mètres du quai, tenir la position : l'équipier passe les amarres arrière.</li>
@@ -214,6 +242,7 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
   </div>
 </div>
 
+<div class="ov" id="vdlg" hidden><div class="card" id="vdlgBody" style="max-width:640px"></div></div>
 <div class="ov" id="debrief" hidden>
   <div class="card">
     <div class="grid2">

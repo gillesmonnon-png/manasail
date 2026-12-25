@@ -44,11 +44,13 @@ function newRun() {
   env = { wind: S.windVector(cfg.wD, cfg.wS), current: S.currentVector(cfg.cD, cfg.cS), gusts: cfg.gust ? 0.35 : 0 };
   t = 0; phase = 'approach'; events = []; score = 100; trail = []; lastHit = {}; crew = null; stopped = false;
   ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0;
-  prep = ['p1', 'p2', 'p3', 'p4'].map(id => $(id).checked);
-  const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant', 'Arrivée non annoncée à la capitainerie'];
+  prep = ['p1', 'p2', 'p3'].map(id => $(id).checked);
+  const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant'];
   prep.forEach((ok, i) => { if (!ok) addEvent(prepNames[i], -5); });
+  $('iScore').textContent = score;
   camera = null;
-  setTask('Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.');
+  radioReset();
+  setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place (bouton VHF en haut).');
   updateButtons();
 }
 function addEvent(txt, pts) {
@@ -151,6 +153,10 @@ function simStep(dt) {
     toast('Pendille dans l’hélice ' + side + ' ! Moteur ' + side + ' calé.', 'bad'); beep('bad');
   }
   if (t % 0.5 < dt) { trail.push({ x: boat.x, y: boat.y }); if (trail.length > 160) trail.shift(); }
+  if (!radio.entered && boat.x > marina.entranceX) {
+    radio.entered = true;
+    if (radio.step < 2) { addEvent('Entrée au port sans s’être annoncé à la capitainerie', -10); toast('Vous entrez sans vous être annoncé : la capitainerie ne vous attend pas', 'bad'); beep('bad'); setTask('Entré sans place attribuée : appelez la capitainerie sur le canal 9, ou prenez la place libre entre les pendilles magenta.'); }
+  }
 
   // équipage au travail
   const ds = S.dockState(boat, marina, env);
@@ -208,6 +214,7 @@ function finish() {
   if (has('Choc')) tips.push('Dans les dix derniers mètres, ne dépassez pas 0,5 nœud. Un coup d’avant bref suffit pour casser l’erre.');
   if (has('hélice')) tips.push('Restez à l’écart des pendilles voisines près du quai, ou passez au point mort au moment de les survoler.');
   if (has('ratées')) tips.push('Stabilisez le bateau à 1 ou 2 m du quai, cap à 180°, avant d’envoyer l’équipier aux amarres.');
+  if (has('sans s’être annoncé') || has('canal 16')) tips.push('Avant l’entrée du port : canal 9, « Capitainerie, ici [bateau] », puis dimensions et durée. Le 16 reste libre pour la sécurité.');
   if (prep.some(p => !p)) tips.push('La préparation se fait avant d’entrer au port : c’est la moitié de la réussite.');
   if (cfg.wS >= 10) tips.push('Par vent de travers, présentez-vous légèrement au vent de la place : la dérive vous ramènera dessus.');
   if (!tips.length) tips.push('Propre. Essayez maintenant avec rafales et bateau chargé, ou sans les aides visuelles.');
@@ -265,8 +272,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', readColo
 
 function targetCam() {
   if (view === 'map') {
-    const sc = Math.min(W / 96, H / 82);
-    return { x: 0, y: -27, s: sc };
+    const sc = Math.min(W / 116, H / 82);
+    return { x: -8, y: -27, s: sc };
   }
   const sc = Math.max(10, Math.min(W, H) / 34);
   return { x: boat.x, y: boat.y, s: sc };
@@ -294,6 +301,8 @@ function draw() {
   cx.fillStyle = colors.quiet; cx.font = '600 ' + Math.max(11, 1.4 * s) + 'px Barlow';
   if (Y(0) > 30) { cx.fillText('QUAI', X(22), Y(0) - 2.6 * s); }
   for (let k2 = -4; k2 <= 4; k2++) for (const dx of [-3.6, 3.6]) { const bx = S.slotX(k2) + dx; dot(X(bx), Y(-0.3), Math.max(2.5, 0.3 * s), '#4a4a44'); }
+  // digues à l'ouest et à l'est du bassin
+  cx.fillStyle = colors.quay; cx.fillRect(0, 0, Math.max(0, X(-62)), H); cx.fillRect(X(62), 0, Math.max(0, W - X(62)), H);
   // ponton d'en face
   cx.fillStyle = colors.quay; cx.fillRect(0, Y(-60), W, 2.2 * s);
   cx.fillStyle = colors.land; cx.fillRect(0, Y(-62.2), W, Math.max(0, H - Y(-62.2)));
@@ -308,13 +317,20 @@ function draw() {
     dot(X(p.bx), Y(p.by), Math.max(3, 0.4 * s), mine ? '#c2187a' : 'rgba(194,24,122,.5)');
   }
   // place cible
-  if (cfg.help && phase === 'approach') {
+  if (cfg.help && phase === 'approach' && (radio.step >= 2 || radio.entered)) {
     cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 5]);
     cx.strokeRect(X(-S.CATA42.B / 2 - 0.4), Y(-0.4), (S.CATA42.B + 0.8) * s, (S.CATA42.L + 0.6) * s);
     cx.setLineDash([]);
     cx.fillStyle = '#c2187a'; cx.font = '600 ' + Math.max(12, 1.3 * s) + 'px Barlow'; cx.textAlign = 'center';
-    cx.fillText('VOTRE PLACE', X(0) + (S.CATA42.B / 4) * s, Y(-S.CATA42.L / 2)); cx.textAlign = 'left';
+    cx.fillText(radio.step >= 2 ? 'C 14' : 'PLACE LIBRE', X(0) + (S.CATA42.B / 4) * s, Y(-S.CATA42.L / 2)); cx.textAlign = 'left';
   }
+  // entrée du port : ligne, feux (IALA A : rouge à bâbord en entrant), étiquette
+  const ex = X(marina.entranceX);
+  cx.setLineDash([5, 6]); cx.strokeStyle = 'rgba(16,35,44,.35)'; cx.lineWidth = 1.5;
+  cx.beginPath(); cx.moveTo(ex, Y(-15)); cx.lineTo(ex, Y(-46)); cx.stroke(); cx.setLineDash([]);
+  dot(ex, Y(-15), Math.max(4, 0.5 * s), '#d1392b'); dot(ex, Y(-46), Math.max(4, 0.5 * s), '#2f9e5b');
+  cx.fillStyle = colors.quiet; cx.font = '600 ' + Math.max(11, 1.1 * s) + 'px Barlow'; cx.textAlign = 'center';
+  cx.fillText('ENTRÉE DU PORT · VHF 9', ex, Y(-48.5)); cx.textAlign = 'left';
   // voisins
   for (const n of marina.neighbours) drawOther(n, 180, X, Y, s);
   for (const n of marina.opposite) drawOther(n, 0, X, Y, s);
@@ -538,6 +554,103 @@ function setView(v) { view = v; $('vMap').setAttribute('aria-pressed', v === 'ma
 $('vMap').onclick = () => setView('map'); $('vBoat').onclick = () => setView('boat');
 $('btnPause').onclick = () => { if (!boat || !$('brief').hidden) return; paused = !paused; $('btnPause').textContent = paused ? 'Reprendre' : 'Pause'; audioEngines(); };
 $('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent = 'Son : ' + (audio.on ? 'oui' : 'non'); if (audio.on) audioStart(); audioEngines(); };
+
+// ---------- VHF de bord (exercice en solo) ----------
+const BOAT = { name: 'MANA', mmsi: '205123456', call: 'ORMN4' };
+const PORT = { name: 'Port École', ch: 9 };
+const VCH = [6, 8, 9, 10, 12, 13, 14, 16, 67, 68, 69, 72, 73, 77];
+let radio = {};
+function radioReset() {
+  radio = { ch: 16, hi: true, dw: false, tx: false, step: 0, entered: false, busy: false, wrong16: false };
+  $('vLog').innerHTML = '<div class="muted">Trafic radio</div>'; vRender();
+}
+function vRender() {
+  $('vCh').textContent = String(radio.ch).padStart(2, '0');
+  $('vHi').classList.toggle('on', radio.hi); $('vLo').classList.toggle('on', !radio.hi);
+  $('vDw').classList.toggle('on', radio.dw); $('vDwB').classList.toggle('on', radio.dw); $('vHL').classList.toggle('on', !radio.hi);
+  $('vTx').classList.toggle('on', radio.tx); $('vPtt').classList.toggle('tx', radio.tx);
+  if (!radio.tx && !radio.busy) $('vMsg').textContent = radio.ch === 16 ? 'VEILLE CANAL 16' : 'CANAL ' + radio.ch + (radio.dw ? ' · DW 16' : '');
+}
+function vLog(txt, who) { const d = document.createElement('div'); d.className = who; d.textContent = txt; $('vLog').prepend(d); }
+function vSetCh(c) { if (radio.tx) return; radio.ch = c; vRender(); beep('ok'); }
+$('vUp').onclick = () => vSetCh(VCH[(VCH.indexOf(radio.ch) + 1) % VCH.length]);
+$('vDown').onclick = () => vSetCh(VCH[(VCH.indexOf(radio.ch) - 1 + VCH.length) % VCH.length]);
+$('v16').onclick = () => vSetCh(radio.ch === 16 ? 9 : 16);
+$('vHL').onclick = () => { radio.hi = !radio.hi; vRender(); };
+$('vDwB').onclick = () => { radio.dw = !radio.dw; vRender(); };
+function vToggle(open) { $('vhf').hidden = !open; $('btnVhf').setAttribute('aria-pressed', open); }
+$('btnVhf').onclick = () => vToggle($('vhf').hidden); $('vClose').onclick = () => vToggle(false);
+
+// la capitainerie répond : texte à l'écran + voix de synthèse si disponible
+function speak(txt) {
+  try {
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.05; u.pitch = 0.9;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('fr')); if (v) u.voice = v;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function answer(txt, ch, delay = 1600) {
+  radio.busy = true;
+  setTimeout(() => {
+    if (!(radio.ch === ch || (radio.dw && ch === 16))) { radio.busy = false; vLog('(appel manqué : vous n’étiez plus sur le canal ' + ch + ')', 'muted'); return; }
+    $('vRx').classList.add('on'); $('vPtt').classList.add('rx'); $('vMsg').textContent = 'RÉCEPTION CANAL ' + ch;
+    vLog('Capitainerie : « ' + txt + ' »', 'them'); speak(txt); beep('ok');
+    setTimeout(() => { $('vRx').classList.remove('on'); $('vPtt').classList.remove('rx'); radio.busy = false; vRender(); }, 2600 + txt.length * 45);
+  }, delay);
+}
+const B = BOAT.name, BB = B + ', ' + B;
+const STEPS = [
+  { ask: 'Premier appel à la capitainerie',
+    good: 'Capitainerie ' + PORT.name + ', ici ' + B + ', ' + B + ', à vous.',
+    bad: ['Allô la capitainerie ? C’est le catamaran qui arrive.', B + ' appelle, quelqu’un m’entend ?'],
+    why: 'On nomme la station appelée, puis « ici » et son propre nom deux fois, et on termine par « à vous ».',
+    reply: B + ', ici capitainerie de ' + PORT.name + ', je vous écoute, à vous.' },
+  { ask: 'Votre demande',
+    good: B + ', catamaran de 12,80 mètres sur 7,70, tirant d’eau 1,25 mètre, nous demandons une place pour deux nuits, à vous.',
+    bad: ['On voudrait une place pour ce soir, à vous.', 'Bonjour, nous sommes quatre à bord et nous aimerions dîner au port ce soir, à vous.'],
+    why: 'La capitainerie a besoin de la longueur, de la largeur et du tirant d’eau pour choisir la place, et de la durée du séjour.',
+    reply: B + ', capitainerie. Place Charlie quatorze, ponton C, cul à quai à la pendille, première place libre à bâbord en entrant. Pare-battages des deux bords, le marinier vous attend. À vous.' },
+  { ask: 'Collationner (répéter les instructions)',
+    good: 'Place C 14, ponton C, cul à quai à la pendille, à bâbord en entrant. Bien compris, merci, ' + B + ', terminé.',
+    bad: ['OK merci, à tout de suite.', 'Bien reçu, terminé.'],
+    why: 'On répète les instructions reçues : la capitainerie vérifie ainsi qu’il n’y a pas d’erreur sur la place.',
+    reply: 'Capitainerie, c’est correct. Bonne arrivée, terminé.' },
+];
+function shuffle(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
+function composer() {
+  const st = STEPS[radio.step];
+  if (!st) { vLog('Vous : (émission sans destinataire)', 'me'); toast('La capitainerie vous a déjà attribué votre place'); return; }
+  if (radio.ch === 16 && radio.step === 0 && !radio.wrong16) {
+    radio.wrong16 = true; addEvent('Capitainerie appelée sur le canal 16 au lieu du 9', -5);
+    vLog('Vous : appel de la capitainerie sur le 16', 'me');
+    answer('Navire appelant la capitainerie, dégagez sur le canal neuf.', 16); return;
+  }
+  if (radio.ch !== PORT.ch && radio.ch !== 16) { vLog('Vous : appel sur le canal ' + radio.ch, 'me'); setTimeout(() => toast('Pas de réponse sur le canal ' + radio.ch + ' : vérifiez le canal de la capitainerie dans le guide du port'), 1800); return; }
+  if (radio.ch === 16) { vLog('Vous : appel sur le 16', 'me'); answer('Navire appelant la capitainerie, dégagez sur le canal neuf.', 16); return; }
+  const box = $('vdlgBody');
+  box.innerHTML = '<h2>' + st.ask + '</h2><p>Qu’avez-vous dit à la radio ?</p><div class="opts"></div>';
+  for (const txt of shuffle([st.good, ...st.bad])) {
+    const b = document.createElement('button'); b.className = 'chip'; b.style.textAlign = 'left'; b.style.width = '100%'; b.textContent = '« ' + txt + ' »';
+    b.onclick = () => {
+      $('vdlg').hidden = true; vLog('Vous : « ' + txt + ' »', 'me');
+      if (txt === st.good) {
+        radio.step++; answer(st.reply, PORT.ch);
+        if (radio.step === 2) setTimeout(() => setTask('Place C 14 attribuée : cul à quai à la pendille, première place libre à bâbord en entrant. Collationnez, puis entrez au port.'), 2000);
+        if (radio.step === 3) { addEvent('Arrivée annoncée en VHF, place attribuée et collationnée', 0); setTimeout(() => setTask('Entrez dans le port et présentez la poupe à la place C 14, entre les deux pendilles magenta.'), 2500); }
+      } else {
+        addEvent('Message radio incomplet : « ' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + ' »', -3);
+        answer(radio.step === 0 ? 'Station appelant la capitainerie, répétez votre nom, à vous.' : B + ', capitainerie, répétez votre message, à vous.', PORT.ch);
+        toast(st.why);
+      }
+    };
+    box.querySelector('.opts').append(b);
+  }
+  $('vdlg').hidden = false;
+}
+const vPtt = $('vPtt');
+vPtt.addEventListener('pointerdown', e => { if (radio.busy) { toast('La capitainerie parle : attendez la fin du message'); return; } vPtt.setPointerCapture(e.pointerId); radio.tx = true; $('vMsg').textContent = 'ÉMISSION CANAL ' + radio.ch + (radio.hi ? ' 25W' : ' 1W'); vRender(); audioStart(); });
+const vUp = () => { if (!radio.tx) return; radio.tx = false; vRender(); composer(); };
+vPtt.addEventListener('pointerup', vUp); vPtt.addEventListener('pointercancel', vUp);
 
 // ---------- Briefing ----------
 const SCN = () => SCENARIOS.find(s => s.id === cfg.id) || { name: 'Conditions libres' };
