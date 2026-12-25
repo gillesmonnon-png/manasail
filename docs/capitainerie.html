@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Capitainerie</title>
+<meta name="claude:search" content="Capitainerie de la plateforme ManaSail, en accès libre : arrivée, séjour et départ d'un plaisancier au port, appel VHF à la capitainerie, signaux de trafic portuaire, contrat d'emplacement annuel ou d'escale, règlement type d'un port de plaisance, avec un quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: le maître de port accueillant : clair, pratique.
+   IDEA: le comptoir de la capitainerie avec ses affiches et sa VHF.
+   PICTURE: des fiches pratiques, un appel radio écrit, les signaux d'entrée de port allumés.
+   COLOUR and TYPE: papier clair, encre bleu nuit, couleurs réglementaires des marques ; Barlow et Barlow Condensed.
+   LAYOUT: bandeau du bureau, sommaire des chapitres, puis la planche de cours ou le quiz. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ec,#12191d);--card:light-dark(#fffdf8,#1a242a);--ink:light-dark(#14232c,#e9f0f2);--quiet:light-dark(#566a74,#9fb2ba);--line:light-dark(#e2dccb,#2c3b43);--pink:#c2187a;--teal:#0a8f8f;--water:light-dark(#bfe0ea,#1d4655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar a.back{color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar h1{font:700 26px/1 'Barlow Condensed';margin:0}
+.bar h1 small{display:block;font:500 13px Barlow;color:var(--quiet);margin-top:3px}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:18px max(3vw,14px) 40px;max-width:1240px;margin:0 auto}
+.toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
+.toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
+.toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
+.toc span.on,.toc .tc.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc a.tc{color:var(--ink)}
+.toc .tc{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card);color:var(--ink);text-align:left;min-height:44px;align-items:center}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;margin-left:6px;vertical-align:middle}.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;margin-left:6px;vertical-align:middle}
+.toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
+@media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
+.hero p{max-width:66ch;color:var(--quiet);margin:0 0 14px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:760px}
+.rule b{color:var(--pink)}
+.tabs{display:flex;gap:6px;margin:6px 0 16px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="bar">
+  <a class="back" href="index.html">← Port</a>
+  <h1>Capitainerie<small>Arriver, séjourner, repartir · accès libre</small></h1>
+</header>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 6px;font:700 20px/1.15 'Barlow Condensed'}.card .k{font-size:12.5px;color:var(--quiet);font-weight:600}
+.card p,.card li{font-size:14.5px}.card p{margin:0 0 6px}.card ul,.card ol{margin:4px 0 0;padding-left:18px}
+.sig{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.sig figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:50px 1fr;gap:12px;align-items:center}
+.sig svg{width:50px;height:120px;background:#0b1418;border-radius:10px}
+.sig figcaption{font-size:14.5px}.sig b{display:block;font:700 17px 'Barlow Condensed'}
+.vhfbox{background:#0f1c22;color:#d8f3e8;border-radius:14px;padding:14px;font:15px/1.6 ui-monospace,Menlo,monospace;max-width:760px;margin-bottom:16px}
+.vhfbox em{color:#8fd3b4;font-style:normal}
+.quiz{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:820px}
+.qhead{display:flex;justify-content:space-between;color:var(--quiet);font-size:14px;margin-bottom:6px}
+.quiz h3{margin:0 0 12px;font:700 23px/1.15 'Barlow Condensed'}
+.opts{display:grid;gap:8px}
+.opts button{background:color-mix(in srgb,var(--ink) 6%,var(--card));color:var(--ink);text-align:left;font-weight:600;border:1px solid var(--line);min-height:50px}
+.opts button.ok{background:#d7f0e2;border-color:#2f9e5b;color:#16502f}.opts button.ko{background:#f8dcd8;border-color:#d1392b;color:#6e1a12}
+.why{margin-top:10px;font-size:14.5px;min-height:1.5em}.next{margin-top:12px;background:var(--pink);color:#fff;font-weight:700}
+.result{text-align:center}.result .big{font:700 64px/1 'Barlow Condensed'}.result .stars{font-size:40px;color:#d99a12;letter-spacing:4px}
+</style>
+<div class="main">
+  <nav class="toc" aria-label="Chapitres">
+    <b>Chapitres</b>
+    <button class="tc on" data-ch="arrivee">Arrivée, séjour, départ</button>
+    <button class="tc" data-ch="signaux">Signaux d'entrée de port</button>
+    <button class="tc" data-ch="contrat">Contrat d'emplacement</button>
+    <button class="tc" data-ch="reglement">Règlement du port</button>
+    <button class="tc" data-ch="quiz">Quiz de la capitainerie <em id="tocQ">à faire</em></button>
+    <a class="tc" href="amarrage.html?mode=vhf" style="text-decoration:none">Exercice : appel VHF <em>▶</em></a>
+  </nav>
+  <div>
+    <section id="ch-arrivee">
+      <div class="hero"><h2>Arrivée, séjour, départ</h2><p>Ce que la capitainerie attend d'un plaisancier de passage, du premier appel radio jusqu'au départ. Chaque port a son propre règlement : le guide du port et l'almanach font foi.</p></div>
+      <div class="rule">Le maître de port est l'autorité du port : ses instructions s'imposent, y compris pour la place qu'il vous attribue et les mouvements qu'il vous demande.</div>
+      <div class="cards">
+        <article class="card"><span class="k">Avant d'arriver</span><h3>Se renseigner et appeler</h3><ul><li>Lire le guide du port : canal VHF, horaires, tirant d'eau à l'entrée, marée, signaux.</li><li>Appeler sur le <b>canal du port</b> (jamais en bavardant sur le 16), avant de franchir l'entrée.</li><li>Donner : nom du bateau, longueur, largeur, tirant d'eau, durée du séjour.</li><li>Collationner la place attribuée.</li></ul></article>
+        <article class="card"><span class="k">À l'arrivée</span><h3>Se présenter</h3><ul><li>S'amarrer à la place donnée, ou au ponton d'accueil si la capitainerie est fermée.</li><li>Passer au bureau avec : titre de navigation, attestation d'assurance, pièce d'identité.</li><li>Recevoir badge, codes des sanitaires, branchement électrique.</li></ul></article>
+        <article class="card"><span class="k">Pendant le séjour</span><h3>Vivre au ponton</h3><ul><li>Régler la redevance d'escale et la taxe de séjour éventuelle.</li><li>Signaler toute prolongation : la place peut être réservée à un autre bateau.</li><li>Laisser le bateau en état d'être déplacé : clés ou contact joignable.</li></ul></article>
+        <article class="card"><span class="k">Au départ</span><h3>Partir proprement</h3><ul><li>Prévenir la capitainerie, régler et rendre le badge.</li><li>Débrancher et ranger le câble électrique avant de larguer.</li><li>Récupérer la pendille proprement, sans la laisser filer dans l'hélice.</li><li>Annoncer la sortie en VHF si le port le demande.</li></ul></article>
+      </div>
+      <h3 style="font:700 22px 'Barlow Condensed';margin:6px 0">Exemple d'appel</h3>
+      <div class="vhfbox"><em>Vous (canal 9) :</em> Capitainerie de Nieuport, Capitainerie de Nieuport, ici voilier Mana, Mana. À vous.<br><em>Capitainerie :</em> Mana, capitainerie, je vous écoute.<br><em>Vous :</em> Voilier de 11 mètres, largeur 3 mètres 80, tirant d'eau 1 mètre 90. Nous demandons une place visiteur pour deux nuits. À vous.<br><em>Capitainerie :</em> Mana, ponton B, place 22, à tribord en entrant. À vous.<br><em>Vous :</em> Ponton B, place 22, à tribord en entrant. Merci, Mana, terminé.</div>
+    </section>
+    <section id="ch-signaux" hidden>
+      <div class="hero"><h2>Signaux d'entrée de port</h2><p>Signaux de trafic portuaire internationaux : trois feux superposés, de jour comme de nuit. Les grands ports (Ostende, Zeebrugge, Dunkerque) les utilisent ; certains ports gardent des signaux locaux, décrits dans le guide du port.</p></div>
+      <div class="sig" id="sigs"></div>
+      <div class="rule">Feu <b>jaune</b> à gauche du feu du haut : la consigne ne vise pas les petits navires qui naviguent hors du chenal principal. Dans le doute, appelez le port.</div>
+    </section>
+    <section id="ch-contrat" hidden>
+      <div class="hero"><h2>Contrat d'emplacement</h2><p>Une place de port n'est pas une propriété : c'est un droit d'usage, accordé par le gestionnaire et encadré par un contrat.</p></div>
+      <div class="cards">
+        <article class="card"><span class="k">Deux formules</span><h3>Annuel ou au passage</h3><p><b>Annuel</b> : une place attitrée pour l'année, souvent avec une liste d'attente.</p><p><b>Escale</b> : à la nuit, à la semaine ou au mois, selon la disponibilité.</p></article>
+        <article class="card"><span class="k">Le prix</span><h3>Comment il se calcule</h3><ul><li>Selon la longueur hors tout, parfois la largeur : un catamaran paie souvent une majoration.</li><li>Haute et basse saison.</li><li>Eau, électricité, taxe de séjour : inclus ou en plus selon le port.</li></ul></article>
+        <article class="card"><span class="k">Obligations</span><h3>Ce que vous signez</h3><ul><li>Assurance responsabilité civile valable pendant tout le contrat.</li><li>Bateau entretenu, en état de naviguer et de flotter.</li><li>Pas de sous-location ni de cession de la place.</li><li>Signaler les absences longues : la place peut servir aux escales.</li><li>Changement de bateau : le déclarer, la place peut ne plus convenir.</li></ul></article>
+        <article class="card"><span class="k">Avant de signer</span><h3>À vérifier</h3><ul><li>Profondeur de la place à marée basse et tirant d'eau.</li><li>Type d'amarrage : pendille, catway, bouée.</li><li>Conditions de résiliation et de renouvellement.</li><li>Accès au carénage, à la grue, au parking.</li></ul></article>
+      </div>
+    </section>
+    <section id="ch-reglement" hidden>
+      <div class="hero"><h2>Règlement du port</h2><p>Les règles qu'on retrouve dans presque tous les règlements de port. Le règlement local, affiché à la capitainerie, prime toujours.</p></div>
+      <div class="cards">
+        <article class="card"><span class="k">Navigation</span><h3>Dans les bassins</h3><ul><li>Vitesse limitée, souvent 3 nœuds, et sans vague.</li><li>Priorité aux navires de commerce, de pêche et de service.</li><li>Voiles affalées, sauf autorisation (écoles, dériveurs).</li><li>Pas de mouillage dans les chenaux.</li></ul></article>
+        <article class="card"><span class="k">Au ponton</span><h3>Amarrage et sécurité</h3><ul><li>Amarres en bon état, doublées par gros temps, pare-battages en place.</li><li>Rien qui encombre le ponton : annexes, vélos, matériel.</li><li>Câble électrique conforme, débranché quand on s'absente.</li><li>Pas de baignade ni de plongée sans autorisation.</li></ul></article>
+        <article class="card"><span class="k">Environnement</span><h3>Rien à l'eau</h3><ul><li>Interdit de vidanger eaux noires, huiles, carburant, eaux de cale souillées.</li><li>Pompe de vidange et tri des déchets à la station du port.</li><li>Carénage uniquement sur l'aire prévue.</li></ul></article>
+        <article class="card"><span class="k">Vie commune</span><h3>Bon voisinage</h3><ul><li>Pas de feu ni de barbecue sur les pontons.</li><li>Drisses tenues écartées du mât : elles ne claquent pas la nuit.</li><li>Pas de moteur ni de groupe électrogène longtemps à quai.</li><li>Animaux tenus, enfants avec gilet sur les pontons.</li><li>Pêche interdite dans les bassins, en général.</li></ul></article>
+      </div>
+    </section>
+    <section id="ch-quiz" hidden>
+      <div class="hero"><h2>Quiz de la capitainerie <span class="free">gratuit</span></h2><p>10 questions. Le score compte pour toutes les embarcations.</p></div>
+      <div id="quizBox"></div>
+    </section>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const C = { r: '#ff3b30', g: '#2bd96b', w: '#fff8e0', y: '#ffcf3a', o: '#1b252b' };
+const SIG = [
+  { c: 'rrr', fl: true, t: 'Urgence grave', d: 'Tous les navires s\u2019arrêtent ou se détournent selon les instructions.' },
+  { c: 'rrr', t: 'Interdit', d: 'Les navires ne doivent pas entrer ni sortir.' },
+  { c: 'ggg', t: 'Autorisé, sens unique', d: 'Les navires peuvent entrer ou sortir : trafic dans un seul sens.' },
+  { c: 'gwg', t: 'Autorisé, double sens', d: 'Les navires peuvent passer : trafic dans les deux sens.' },
+  { c: 'ggw', t: 'Sur ordre seulement', d: 'Les navires ne passent que s\u2019ils en ont reçu l\u2019ordre précis.' },
+];
+function sigSvg(s, k) { let h = ''; [...s.c].forEach((ch, i) => { h += '<circle cx="25" cy="' + (28 + i * 32) + '" r="11" fill="' + C[ch] + '"' + (s.fl ? ' class="fl"' : '') + '/>'; }); return '<svg viewBox="0 0 50 120" role="img" aria-label="' + s.t + '">' + h + '</svg>'; }
+$('sigs').innerHTML = SIG.map(s => '<figure>' + sigSvg(s) + '<figcaption><b>' + s.t + (s.fl ? ' (feux à éclats)' : ' (feux fixes)') + '</b>' + s.d + '</figcaption></figure>').join('');
+setInterval(() => { for (const el of document.querySelectorAll('.fl')) el.style.opacity = el.style.opacity === '0.15' ? '1' : '0.15'; }, 500);
+const Q = [
+  ['Sur quel canal appelez-vous la capitainerie ?', 'Le canal VHF du port, indiqué dans le guide', ['Le canal 16, c\u2019est le canal d\u2019appel', 'Le canal 70', 'N\u2019importe quel canal libre'], 'Le 16 sert à la veille, à la sécurité et à la détresse. Le canal du port figure dans le guide.'],
+  ['Quelles informations donnez-vous pour obtenir une place ?', 'Nom, longueur, largeur, tirant d\u2019eau, durée du séjour', ['Le nom du bateau suffit', 'Le prix que vous êtes prêt à payer', 'Le nom de votre assureur'], 'La capitainerie choisit la place selon les dimensions et la durée.'],
+  ['Vous arrivez à 23 h, capitainerie fermée. Que faites-vous ?', 'Je m\u2019amarre au ponton d\u2019accueil et je passe au bureau à l\u2019ouverture', ['Je prends la première place libre que je vois', 'Je me mets à couple d\u2019un bateau sans demander', 'Je mouille dans le chenal'], 'Le ponton d\u2019accueil sert à ça ; une place libre peut être celle d\u2019un annuel absent.'],
+  ['Trois feux rouges fixes superposés à l\u2019entrée du port :', 'Entrée et sortie interdites', ['Urgence grave, tous stoppent', 'Entrée autorisée, sens unique', 'Danger isolé'], 'Trois rouges fixes : interdit. À éclats : urgence grave.'],
+  ['Trois feux verts fixes superposés :', 'Passage autorisé, trafic à sens unique', ['Passage autorisé dans les deux sens', 'Passage sur ordre seulement', 'Port fermé'], 'Vert, blanc, vert : double sens. Vert, vert, blanc : sur ordre.'],
+  ['Quels papiers présentez-vous au bureau ?', 'Titre de navigation, assurance, pièce d\u2019identité', ['Seulement le brevet du skipper', 'La facture d\u2019achat du bateau', 'Aucun, la VHF suffit'], 'Ce sont les documents demandés pour l\u2019inscription en escale.'],
+  ['Vitesse habituelle dans les bassins ?', 'Autour de 3 nœuds, sans faire de vague', ['6 nœuds', 'Libre si le port est vide', '10 nœuds au moteur'], 'La limite est fixée par le règlement local ; 3 nœuds est la plus courante.'],
+  ['Vos eaux noires ?', 'À la pompe de vidange du port, jamais dans les bassins', ['Dans le bassin la nuit', 'Dans le chenal en sortant', 'Avec les eaux de cale'], 'Rien ne part à l\u2019eau dans un port.'],
+  ['Peut-on sous-louer sa place annuelle ?', 'Non, la place est un droit d\u2019usage non cessible', ['Oui, librement', 'Oui, si le locataire a un plus petit bateau', 'Oui, l\u2019été seulement'], 'Le contrat interdit presque toujours la sous-location et la cession.'],
+  ['Vous partez trois semaines en croisière avec votre bateau annuel :', 'Je préviens la capitainerie : la place peut servir aux escales', ['Je ne dis rien, la place est à moi', 'Je laisse mes amarres pour la garder', 'Je la prête à un ami'], 'Les ports réattribuent temporairement les places vides aux bateaux de passage.'],
+];
+function shuffle(a) { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+let qs = [], qi = 0, good = 0, done = false;
+function qShow() {
+  const [q, a, w, why] = qs[qi], opts = shuffle([a, ...w]); done = false;
+  $('quizBox').innerHTML = '<div class="quiz"><div class="qhead"><span>Question ' + (qi + 1) + ' sur ' + qs.length + '</span><span>' + good + ' bonne' + (good > 1 ? 's' : '') + '</span></div><h3>' + q + '</h3><div class="opts">' + opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div><div class="why" id="why"></div></div>';
+  for (const b of $('quizBox').querySelectorAll('.opts button')) b.onclick = () => {
+    if (done) return; done = true; const ok = opts[+b.dataset.i] === a; if (ok) good++;
+    for (const x of $('quizBox').querySelectorAll('.opts button')) { if (opts[+x.dataset.i] === a) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }
+    $('why').textContent = (ok ? 'Exact. ' : 'Non. ') + why;
+    const nb = document.createElement('button'); nb.className = 'next'; nb.textContent = qi + 1 < qs.length ? 'Question suivante' : 'Voir le résultat'; nb.onclick = () => { qi++; qi < qs.length ? qShow() : qRes(); }; $('why').after(nb);
+  };
+}
+function qRes() {
+  const score = Math.round(good / qs.length * 100), st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['capitainerie'] || {}; if (!o.best || score > o.best) p['capitainerie'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('quizBox').innerHTML = '<div class="quiz result"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + score + '</div><p>' + good + ' bonnes réponses sur ' + qs.length + '.</p><button class="next" id="again">Recommencer</button> <a class="next" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 16px;min-height:44px;background:var(--ink);color:var(--bg)" href="index.html">Retour au port</a></div>';
+  $('again').onclick = qStart; toc();
+}
+function qStart() { qs = shuffle(Q); qi = 0; good = 0; qShow(); }
+function toc() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['capitainerie']; $('tocQ').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
+const CH = ['arrivee', 'signaux', 'contrat', 'reglement', 'quiz'];
+function showCh(ch) { for (const b of document.querySelectorAll('button.tc')) b.classList.toggle('on', b.dataset.ch === ch); for (const id of CH) $('ch-' + id).hidden = id !== ch; history.replaceState(null, '', ch === 'arrivee' ? location.pathname : '#' + ch); if (ch === 'quiz') qStart(); window.scrollTo({ top: 0 }); }
+for (const b of document.querySelectorAll('button.tc')) b.onclick = () => showCh(b.dataset.ch);
+toc(); const h0 = location.hash.slice(1); if (CH.includes(h0) && h0 !== 'arrivee') showCh(h0);
+</script>
+</body>
+</html>

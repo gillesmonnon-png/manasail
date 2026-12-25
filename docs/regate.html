@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ManaSail · Régate ILCA devant Nieuport</title>
+<meta name="claude:search" content="Simulateur de régate en dériveur solitaire type ILCA devant Nieuport, sur la côte belge : départ au compte à rebours avec ligne et bateau comité, parcours au vent sous le vent en deux tours, réglage de l'écoute, virements et empannages, adonnantes et refusantes, concurrents pilotés par l'ordinateur et classement. Yacht-club de la plateforme ManaSail, accès gratuit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: le starter du club au mégaphone : bref, enthousiaste, juste.
+   IDEA: le plan d'eau de Nieuport vu du bateau comité.
+   PICTURE: une mer vert-gris de mer du Nord, la plage et les estacades, des voiles blanches numérotées, des bouées orange.
+   COLOUR and TYPE: mer du Nord, sable, orange régate, magenta ManaSail pour vous ; Barlow et Barlow Condensed.
+   LAYOUT: plan d'eau plein écran, instruments en haut, barre et écoute sous les pouces. */
+:root{color-scheme:light dark;--ink:#10232c;--pink:#c2187a;--sea:#7fb3ba}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#5d97a0;font:16px/1.4 Barlow,system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{background:#0f1c22d9;border-radius:12px;padding:6px 12px;display:grid;line-height:1.1}
+.pill span{font-size:12px;color:#9fc4cc;font-weight:600}.pill b{font:700 24px 'Barlow Condensed'}
+.pill.big b{font-size:30px}
+.top a,.top button{background:#0f1c22d9;color:#fff;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 14px;min-height:44px;font-weight:600}
+.sp{flex:1}
+.msg{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#0f1c22e6;border-radius:12px;padding:8px 16px;font-weight:600;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90%}
+.msg.on{opacity:1}.msg.bad{background:#a4261ce6}.msg.good{background:#1f7a46e6}
+.ctl{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
+.ctl>*{pointer-events:auto}
+.helm{display:flex;gap:8px}
+.helm button{width:84px;height:84px;border-radius:18px;background:#0f1c22d9;color:#fff;font:700 30px Barlow}
+.helm button.on{background:var(--pink)}
+.mid{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.mid button{background:#0f1c22d9;color:#fff;font-weight:700;min-height:56px}
+.mid button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.sheet{background:#0f1c22d9;border-radius:18px;padding:10px 12px;display:grid;gap:4px;justify-items:center;width:110px}
+.sheet span{font-size:12px;color:#9fc4cc;font-weight:600}
+.sheet input{writing-mode:vertical-lr;direction:rtl;width:44px;height:150px;accent-color:#c2187a}
+.sheet b{font:700 18px 'Barlow Condensed'}
+.trim{width:86px;height:10px;border-radius:5px;background:#33464e;overflow:hidden}.trim i{display:block;height:100%;background:#2bd96b;width:50%}
+.ov[hidden]{display:none}
+.ov{position:absolute;inset:0;background:#0a1418b3;display:grid;place-items:center;padding:14px;z-index:5}
+.card{background:#fbfaf6;color:var(--ink);border-radius:20px;padding:22px;max-width:720px;width:100%;max-height:92vh;overflow:auto}
+.card h2{margin:0 0 6px;font:700 34px/1.05 'Barlow Condensed'}
+.card p{margin:0 0 10px;color:#3d5560}
+.card ol,.card ul{margin:6px 0 12px;padding-left:20px}
+.card li{margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{background:#eef3f4;color:var(--ink);border:1px solid #cfdde2;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:#fff;font-weight:700;min-height:52px;padding:0 22px}
+.ghost{background:#eef3f4;color:var(--ink);font-weight:600;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{padding:6px 4px;border-bottom:1px solid #e2e8ea;text-align:left}tr.me td{color:var(--pink);font-weight:700}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;vertical-align:middle}
+@media (max-width:640px){.helm button{width:66px;height:66px}.sheet input{height:110px}.pill b{font-size:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <a href="index.html">← Port</a>
+  <div class="pill big"><span id="lTime">Départ dans</span><b id="iTime">1:00</b></div>
+  <div class="pill"><span>Vitesse</span><b id="iSpd">0,0 nd</b></div>
+  <div class="pill"><span>Vent réel</span><b id="iTwa">–</b></div>
+  <div class="pill"><span>Prochaine marque</span><b id="iNext">Départ</b></div>
+  <div class="pill"><span>Place</span><b id="iRank">–</b></div>
+  <div class="sp"></div>
+  <button id="bFast" aria-pressed="false">×1</button>
+  <button id="bPause">Pause</button>
+</div>
+<div class="msg" id="msg"></div>
+<div class="ctl">
+  <div class="helm"><button id="bL" aria-label="Barre : abattre ou lofer vers la gauche">◀</button><button id="bR" aria-label="Barre vers la droite">▶</button></div>
+  <div class="mid"><button id="bTack">Virer / empanner</button><button id="bAuto" aria-pressed="true">Écoute auto</button><button id="bLay" aria-pressed="true">Lay-lines</button></div>
+  <div class="sheet"><span>Écoute</span><input type="range" id="sheet" min="0" max="90" value="20" aria-label="Écoute : bordée en haut, choquée en bas"><b id="sheetO">20°</b><div class="trim" title="Réglage de la voile"><i id="trimBar"></i></div></div>
+</div>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Régate ILCA devant Nieuport <span class="free">gratuit</span></h2>
+    <p>Dériveur solitaire, 8 concurrents, vent de sud-ouest qui oscille. Parcours au vent, sous le vent, en deux tours.</p>
+    <ol>
+      <li><b>Départ :</b> compte à rebours d'une minute. Coupez la ligne entre le bateau comité (pavillon orange) et la bouée de départ après le signal. Trop tôt : rappel, il faut revenir derrière la ligne.</li>
+      <li><b>Bouée 1, au vent :</b> remontez en tirant des bords, laissez-la à bâbord (à votre gauche).</li>
+      <li><b>Bouée 2, sous le vent :</b> descendez au portant, laissez-la à bâbord.</li>
+      <li>Encore une fois la bouée 1 puis la bouée 2, et <b>arrivée</b> en recoupant la ligne de départ.</li>
+    </ol>
+    <p>Barre : ◀ ▶ (ou flèches du clavier). « Virer / empanner » fait passer le bateau sur l'autre bord. Laissez l'écoute automatique pour commencer, puis réglez-la vous-même : la jauge verte montre si la voile est bien réglée.</p>
+    <div class="row"><b style="align-self:center">Vent :</b><button class="chip" data-w="8">Petit temps 8 nd</button><button class="chip" data-w="13" aria-pressed="true">Médium 13 nd</button><button class="chip" data-w="18">Brise 18 nd</button></div>
+    <div class="row"><b style="align-self:center">Concurrents :</b><button class="chip" data-l="0">Débutants</button><button class="chip" data-l="1" aria-pressed="true">Club</button><button class="chip" data-l="2">Coriaces</button></div>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Aller sur la ligne</button></div>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="eTitle">Arrivée</h2>
+    <p id="eSub"></p>
+    <table id="eTab"></table>
+    <ul id="eTips"></ul>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="ghost" id="bConf">Changer le vent</button><button class="primary" id="bAgain">Nouvelle régate</button></div>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const D = Math.PI / 180, KN = 0.5144;
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const norm = a => ((a % 360) + 540) % 360 - 180;
+// ---------- plan d'eau : x vers l'est, y vers le nord, mètres ----------
+// Plage de Nieuport orientée ~SO-NE ; le large au nord-ouest. Vent moyen du sud-ouest (225°).
+const WIND0 = 225, LEG = 320;
+const ax = { x: Math.sin(WIND0 * D), y: Math.cos(WIND0 * D) }; // vers d'où vient le vent
+const perp = { x: ax.y, y: -ax.x };
+const ORG = { x: 0, y: 0 };
+const P = (along, side) => ({ x: ORG.x + ax.x * along + perp.x * side, y: ORG.y + ax.y * along + perp.y * side });
+const COMM = P(0, 70), PIN = P(0, -70), M1 = P(LEG, 0), M2 = P(-60, 0);
+const START_LINE = [PIN, COMM];
+const SEQ = [{ k: 'start', n: 'Départ' }, { k: 'M1', n: 'Bouée 1' }, { k: 'M2', n: 'Bouée 2' }, { k: 'M1', n: 'Bouée 1' }, { k: 'M2', n: 'Bouée 2' }, { k: 'finish', n: 'Arrivée' }];
+const MARK = { M1, M2 };
+// plage : droite passant à 1,1 km au sud-est du départ
+const beach = { p: { x: 900, y: -1150 }, d: { x: Math.sin(50 * D), y: Math.cos(50 * D) } };
+// ---------- vent ----------
+let TWS = 13, level = 1, windDir = WIND0, t = 0;
+function windAt(x, y, time) {
+  const osc = 7 * Math.sin(time / 47) + 3 * Math.sin(time / 19 + 1.3) + 1.5 * Math.sin((x + y) / 700 + time / 30);
+  const puff = 1 + 0.12 * Math.sin(x / 260 + time / 13) * Math.cos(y / 310 - time / 17);
+  return { dir: WIND0 + osc, spd: TWS * puff };
+}
+// ---------- dériveur type ILCA ----------
+function polar(twa, tws) {
+  const a = Math.abs(twa), f = Math.min(1.25, Math.pow(tws / 12, 0.55));
+  let v;
+  if (a < 32) v = 0; else if (a < 42) v = 4.7 * (a - 32) / 10; else if (a < 90) v = 4.7 + (a - 42) / 48 * 1.3; else if (a < 140) v = 6 + (a - 90) / 50 * (tws > 14 ? 1.6 : 0.5); else v = (tws > 14 ? 7.6 : 6.5) - (a - 140) / 40 * (tws > 14 ? 2.4 : 1.6);
+  return v * f;
+}
+function optBoom(twa) { const a = Math.abs(twa); return Math.max(6, Math.min(85, (a - 25) * 0.62)); }
+function makeBoat(id, name, side, skill, me) {
+  const p = P(-90 - Math.random() * 30, side);
+  return { id, name, me, x: p.x, y: p.y, hdg: WIND0 + 180 + (side > 0 ? -40 : 40), v: 1.5, boom: 30, leg: 0, rud: 0, skill, ocs: false, done: false, ft: 0, tackT: 0, plan: 0, pen: 0, track: [] };
+}
+let boats = [], me, startT = 60, phase = 'brief', paused = true, fast = 1, laylines = true, autoSheet = true, steer = 0, tackReq = false, msgT;
+function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 2600); }
+function setup() {
+  boats = []; t = -startT; phase = 'pre';
+  const names = ['BEL 207', 'NED 311', 'FRA 154', 'BEL 88', 'GER 402', 'BEL 19', 'GBR 76'];
+  const sk = [[0.75, 0.85], [0.86, 0.94], [0.94, 1.0]][level];
+  me = makeBoat(0, 'Vous', 0, 1, true); boats.push(me);
+  names.forEach((n, i) => boats.push(makeBoat(i + 1, n, (i % 2 ? 1 : -1) * (20 + i * 9), sk[0] + Math.random() * (sk[1] - sk[0]), false)));
+  steer = 0; $('sheet').value = 30;
+}
+// ---------- géométrie des marques ----------
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+const dot = (a, b) => a.x * b.x + a.y * b.y;
+const brg = (from, to) => Math.atan2(to.x - from.x, to.y - from.y) / D;
+function sideOfLine(p) { const d = sub(COMM, PIN), q = sub(p, PIN); return d.x * q.y - d.y * q.x; } // >0 : côté parcours (au vent)
+function betweenLine(p) { const d = sub(COMM, PIN), q = sub(p, PIN), u = dot(q, d) / dot(d, d); return u >= -0.05 && u <= 1.05; }
+const courseSide = sideOfLine(M1) > 0 ? 1 : -1;
+// ---------- physique ----------
+function stepBoat(b, dt) {
+  const w = windAt(b.x, b.y, t), twa = norm(w.dir - b.hdg);
+  let target = polar(twa, w.spd);
+  // réglage de l'écoute
+  const opt = optBoom(twa);
+  if (!b.me || autoSheet) b.boom += (opt - b.boom) * Math.min(1, dt * 2);
+  const err = b.boom - opt, eff = err > 0 ? Math.max(0, 1 - Math.pow(err / 18, 2)) : Math.max(0.35, 1 - Math.pow(-err / 30, 2));
+  b.eff = eff;
+  target *= eff * (b.me ? 1 : b.skill);
+  if (b.pen > 0) { b.pen -= dt; target *= 0.4; }
+  const k = target > b.v ? 0.35 : (Math.abs(twa) < 32 ? 0.45 : 0.25);
+  b.v += (target - b.v) * Math.min(1, k * dt);
+  b.v = Math.max(0, b.v);
+  // barre : vitesse de rotation liée à la vitesse
+  const turn = b.rud * (12 + 8 * Math.min(1, b.v / 3));
+  b.hdg = (b.hdg + turn * dt + 360) % 360;
+  // virement/empannage automatique en cours
+  if (b.tackTo !== undefined) {
+    const d = norm(b.tackTo - b.hdg);
+    if (Math.abs(d) < 3) { b.hdg = b.tackTo; b.tackTo = undefined; b.rud = 0; } else b.rud = Math.sign(d) * 1.3;
+  }
+  const s = b.v * KN, lee = Math.abs(twa) < 60 ? 0.05 * Math.sign(twa) : 0;
+  b.x += Math.sin((b.hdg + lee / D * 0) * D) * s * dt; b.y += Math.cos(b.hdg * D) * s * dt;
+  // dérive légère
+  const lw = (w.dir + 180) * D; b.x += Math.sin(lw) * s * 0.04 * dt; b.y += Math.cos(lw) * s * 0.04 * dt;
+  b.twa = twa; b.tws = w.spd; b.wdir = w.dir;
+}
+function tack(b) {
+  const w = windAt(b.x, b.y, t), twa = norm(w.dir - b.hdg);
+  if (b.tackTo !== undefined) return;
+  if (Math.abs(twa) < 100) { b.tackTo = (w.dir + (twa > 0 ? 42 : -42) + 360) % 360; b.tackKind = 'virement'; }
+  else { b.tackTo = (w.dir + 180 + (twa > 0 ? 35 : -35) + 360) % 360; b.tackKind = 'empannage'; }
+  // on vire par le vent debout au près, par le vent arrière au portant
+  const dNear = norm(b.tackTo - b.hdg);
+  b.tackDir = Math.abs(twa) < 100 ? -Math.sign(twa) : Math.sign(twa);
+  if (Math.sign(dNear) !== b.tackDir) b.tackTo = b.tackTo; // le bateau prendra le chemin le plus court, qui passe bien par le vent
+}
+// ---------- concurrents ----------
+function nextTarget(b) {
+  const s = SEQ[b.leg];
+  if (!s || s.k === 'start') return { x: (PIN.x + COMM.x) / 2 + ax.x * 40, y: (PIN.y + COMM.y) / 2 + ax.y * 40 };
+  if (s.k === 'finish') return { x: (PIN.x + COMM.x) / 2, y: (PIN.y + COMM.y) / 2 };
+  return MARK[s.k];
+}
+function ai(b, dt) {
+  if (b.done) { b.rud = 0; return; }
+  const w = windAt(b.x, b.y, t);
+  if (phase === 'pre' && t < -8) {
+    // tourner derrière la ligne en attendant
+    const back = P(-70, b.id % 2 ? 40 : -40), want = brg(b, back);
+    const d = norm(want - b.hdg); b.rud = Math.max(-1, Math.min(1, d / 30));
+    const twa = norm(w.dir - b.hdg); if (Math.abs(twa) < 40) b.rud = twa > 0 ? -1 : 1;
+    if (Math.hypot(b.x - back.x, b.y - back.y) < 25) b.rud = 0.6;
+    return;
+  }
+  const tg = nextTarget(b), dir = brg(b, tg), rel = norm(dir - w.dir), dist = Math.hypot(tg.x - b.x, tg.y - b.y);
+  let want;
+  const upTWA = 44 + (1 - b.skill) * 20, dnTWA = 148;
+  if (Math.abs(rel) < upTWA) { // au près : rester sur le bord, virer à la lay-line ou sur refus
+    const cur = norm(w.dir - b.hdg) > 0 ? 1 : -1; // vent par tribord(+) ou bâbord(-)
+    want = w.dir - cur * upTWA;
+    b.plan -= dt;
+    // virer à la lay-line : la marque devient faisable sur l'autre bord (avec une marge selon le niveau)
+    const lay = cur * rel > upTWA - 5 - (1 - b.skill) * 10;
+    if (b.plan <= 0 && lay) { tack(b); b.plan = 10; }
+    else if (b.plan <= 0 && dist > 150 && Math.random() < dt / (40 + 40 * (1 - b.skill))) { tack(b); b.plan = 14; }
+  } else if (Math.abs(rel) > dnTWA) { // vent arrière : tirer des bords de largue
+    const cur = norm(w.dir - b.hdg) > 0 ? 1 : -1;
+    want = w.dir + 180 + cur * (180 - dnTWA);
+    b.plan -= dt;
+    if (b.plan <= 0 && -cur * norm(dir - (w.dir + 180)) > (180 - dnTWA) - 4) { tack(b); b.plan = 10; }
+  } else want = dir;
+  if (b.tackTo !== undefined) return;
+  const d = norm(want - b.hdg) + (Math.sin(t / 3 + b.id) * 3 * (1 - b.skill));
+  b.rud = Math.max(-1, Math.min(1, d / 20));
+}
+// ---------- course : départ, marques, arrivée ----------
+function progress(b, dt, prev) {
+  if (b.done) return;
+  const s = SEQ[b.leg];
+  const pS = sideOfLine(prev) * courseSide, nS = sideOfLine(b) * courseSide;
+  if (s.k === 'start') {
+    if (t < 0) { b.early = nS > 0 && betweenLine(b); return; }
+    if (b.ocs) { if (nS < 0) { b.ocs = false; if (b.me) msg('Revenu derrière la ligne : repartez !', 'good'); } return; }
+    if (pS < 0 && nS >= 0 && betweenLine(b)) { b.leg = 1; b.startT = t; if (b.me) msg('Parti ! Cap sur la bouée 1, au vent', 'good'); }
+    return;
+  }
+  if (s.k === 'finish') {
+    if (pS > 0 && nS <= 0 && betweenLine(b)) { b.done = true; b.ft = t; if (b.me) finish(); }
+    return;
+  }
+  const m = MARK[s.k], d = Math.hypot(b.x - m.x, b.y - m.y);
+  // la marque est passée quand on la dépasse dans l'axe du vent, assez près, en la laissant à bâbord
+  const a = dot(sub(b, m), ax), lat = dot(sub(b, m), perp);
+  const passed = s.k === 'M1' ? a > 0 : a < 0;
+  const portOk = s.k === 'M1' ? lat > -12 : lat < 12;
+  if (d < 45 && passed && portOk) { b.leg++; if (b.me) msg(SEQ[b.leg].k === 'finish' ? 'Dernier bord : l\u2019arrivée, sur la ligne de départ' : 'Bouée passée, cap sur la ' + SEQ[b.leg].n.toLowerCase(), 'good'); }
+  if (b.me && d < 25 && !portOk && !b.warned) { b.warned = true; msg('La bouée se laisse à bâbord : faites le tour par l\u2019autre côté', 'bad'); setTimeout(() => b.warned = false, 4000); }
+}
+function rankScore(b) { if (b.done) return 1e7 - b.ft; const tg = nextTarget(b); return b.leg * 1e5 - Math.hypot(tg.x - b.x, tg.y - b.y); }
+// ---------- boucle ----------
+let lastWarn = false, last = 0, signals = { 60: 0, 30: 0, 10: 0, 0: 0 };
+function loop(ts) {
+  const real = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+  if (!paused) {
+    let left = real * fast;
+    while (left > 0) { const dt = Math.min(0.05, left); left -= dt; sim(dt); }
+  }
+  draw(); requestAnimationFrame(loop);
+}
+function sim(dt) {
+  t += dt;
+  if (phase === 'pre' && t >= 0) {
+    phase = 'race'; horn(1);
+    let ocs = 0; for (const b of boats) if (b.early) { b.ocs = true; ocs++; }
+    if (me.ocs) msg('Rappel individuel : vous étiez sur la ligne trop tôt ! Revenez la recouper', 'bad'); else msg('Top départ !', 'good');
+  }
+  for (const k of [30, 10]) if (phase === 'pre' && t > -k && !signals[k]) { signals[k] = 1; msg('Départ dans ' + k + ' secondes'); if (k === 30) horn(1); }
+  me.rud = tackReq ? me.rud : steer;
+  if (tackReq) { tack(me); tackReq = false; }
+  if (!autoSheet) me.boom = +$('sheet').value;
+  for (const b of boats) {
+    if (!b.me) ai(b, dt);
+    const prev = { x: b.x, y: b.y };
+    stepBoat(b, dt); progress(b, dt, prev);
+    if ((b.trT = (b.trT || 0) + dt) > 2) { b.trT = 0; b.track.push({ x: b.x, y: b.y }); if (b.track.length > 120) b.track.shift(); }
+  }
+  // petits contacts : on écarte les coques (sans pénalité)
+  for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
+    const a = boats[i], c = boats[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+    if (d < 5 && d > 0) { const push = (5 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; c.x += dx / d * push; c.y += dy / d * push; if (a.me || c.me) { a.v *= 0.9; c.v *= 0.9; } }
+  }
+  // la plage
+  for (const b of boats) { const q = sub(b, beach.p), side = q.x * beach.d.y - q.y * beach.d.x; if (side > -15) { b.v *= 0.9; b.x -= beach.d.y * 2; b.y += beach.d.x * 2; if (b.me) msg('Attention, la plage ! Repartez vers le large', 'bad'); } }
+  if (phase === 'race' && !me.done && !lastWarn && boats.filter(b => !b.me).every(b => b.done)) { lastWarn = true; msg('Tous vos concurrents sont arrivés : terminez votre parcours'); }
+}
+function finish() {
+  phase = 'end'; paused = true; horn(1);
+  const finished = boats.filter(b => b.done).sort((a, b) => a.ft - b.ft);
+  const rest = boats.filter(b => !b.done).sort((a, b) => rankScore(b) - rankScore(a));
+  const order = [...finished, ...rest], pos = order.indexOf(me) + 1;
+  const score = Math.max(10, 100 - (pos - 1) * 12), stars = pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 6 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['regate-ilca'] || {}; if (!o.best || score > o.best) p['regate-ilca'] = { best: score, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('eTitle').textContent = pos === 1 ? 'Victoire, Capt\u2019n !' : pos <= 3 ? pos + 'e, sur le podium' : pos + 'e sur ' + boats.length;
+  const mt = me.ft - (me.startT || 0);
+  if (!me.done) $('eSub').textContent = 'Course non terminée · ' + score + ' points'; else $('eSub').textContent = 'Temps de course : ' + Math.floor(mt / 60) + ' min ' + String(Math.round(mt % 60)).padStart(2, '0') + ' s · ' + score + ' points · vent ' + TWS + ' nd';
+  $('eTab').innerHTML = '<tr><th>Place</th><th>Bateau</th><th>Temps</th></tr>' + order.map((b, i) => '<tr class="' + (b.me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + b.name + '</td><td>' + (b.done ? Math.floor((b.ft - (b.startT || 0)) / 60) + ' min ' + String(Math.round((b.ft - (b.startT || 0)) % 60)).padStart(2, '0') : 'en course') + '</td></tr>').join('');
+  const tips = [];
+  if ((me.startT || 0) > 25) tips.push('Départ tardif : soyez près de la ligne à 10 secondes, lancé, côté bateau comité ou côté bouée selon le vent.');
+  if (me.wasOcs) tips.push('Rappel : surveillez le chrono et la ligne, mieux vaut partir 2 secondes après le signal que de revenir.');
+  tips.push('Au près, virez sur les refusantes (le vent vous force à abattre) : vous repartez sur le bord qui monte le mieux.');
+  tips.push('Au portant, un ILCA va plus vite en grand largue qu\u2019en plein vent arrière : empannez pour garder le bon angle.');
+  $('eTips').innerHTML = tips.map(s => '<li>' + s + '</li>').join('');
+  $('end').hidden = false;
+}
+// ---------- son : corne du comité ----------
+let ac; function horn(n) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const g = ac.createGain(); g.connect(ac.destination); const t0 = ac.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.18, t0 + 0.05); g.gain.setValueAtTime(0.18, t0 + 0.9); g.gain.linearRampToValueAtTime(0, t0 + 1); for (const f of [233, 349]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + 1.05); } } catch (e) {} }
+// ---------- dessin ----------
+let W, H, dpr, zoom = 1.6;
+function resize() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; zoom = Math.max(1, Math.min(2.2, Math.min(W, H) / 380)); }
+addEventListener('resize', resize); resize();
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cam = me || { x: 0, y: 0 };
+  const S = (p) => [W / 2 + (p.x - cam.x) * zoom, H * 0.56 - (p.y - cam.y) * zoom];
+  cx.fillStyle = '#5d97a0'; cx.fillRect(0, 0, W, H);
+  // risées : zones plus sombres où le vent est plus fort
+  for (let gx = -5; gx <= 5; gx++) for (let gy = -4; gy <= 4; gy++) {
+    const px = Math.round(cam.x / 160) * 160 + gx * 160, py = Math.round(cam.y / 160) * 160 + gy * 160, w = windAt(px, py, t);
+    const k = (w.spd / TWS - 1) * 1.6; if (k > 0.03) { const [sx, sy] = S({ x: px, y: py }), r = 95 * zoom, g = cx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, 'rgba(25,70,85,' + Math.min(0.22, k) + ')'); g.addColorStop(1, 'rgba(25,70,85,0)'); cx.fillStyle = g; cx.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
+  }
+  // vaguelettes
+  cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 1.2;
+  const wdc = windAt(cam.x, cam.y, t).dir;
+  for (let i = 0; i < 70; i++) { const px = cam.x + ((i * 97 + Math.floor(t * 3) * 13) % 900) - 450, py = cam.y + ((i * 61) % 700) - 350; const [sx, sy] = S({ x: px, y: py }); const a = (wdc + 90) * D; cx.beginPath(); cx.moveTo(sx - Math.sin(a) * 6, sy + Math.cos(a) * 6); cx.lineTo(sx + Math.sin(a) * 6, sy - Math.cos(a) * 6); cx.stroke(); }
+  // plage et estacades
+  const b0 = { x: beach.p.x - beach.d.x * 4000, y: beach.p.y - beach.d.y * 4000 }, b1 = { x: beach.p.x + beach.d.x * 4000, y: beach.p.y + beach.d.y * 4000 };
+  const n = { x: beach.d.y, y: -beach.d.x };
+  const poly = [b0, b1, { x: b1.x + n.x * 3000, y: b1.y + n.y * 3000 }, { x: b0.x + n.x * 3000, y: b0.y + n.y * 3000 }].map(S);
+  cx.fillStyle = '#e4d3a8'; cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(...p) : cx.moveTo(...p)); cx.fill();
+  const pierA = { x: beach.p.x - beach.d.x * 1500, y: beach.p.y - beach.d.y * 1500 };
+  for (const off of [0, 70]) { const a = { x: pierA.x + beach.d.x * off, y: pierA.y + beach.d.y * off }, c = { x: a.x - n.x * 380, y: a.y - n.y * 380 }; cx.strokeStyle = '#6b5a44'; cx.lineWidth = 5 * zoom / 1.6; cx.beginPath(); cx.moveTo(...S(a)); cx.lineTo(...S(c)); cx.stroke(); }
+  const lbl = S({ x: pierA.x + beach.d.x * 35 + n.x * 60, y: pierA.y + beach.d.y * 35 + n.y * 60 });
+  cx.fillStyle = '#5b4a35'; cx.font = '600 13px Barlow'; cx.textAlign = 'center'; cx.fillText('Nieuport · estacades', lbl[0], lbl[1]);
+  // lay-lines vers la prochaine marque au vent
+  const s = SEQ[me.leg];
+  if (laylines && s && s.k === 'M1') {
+    for (const sg of [-1, 1]) { const a = (windAt(M1.x, M1.y, t).dir + 180 + sg * 44) * D; const end = { x: M1.x + Math.sin(a) * 900, y: M1.y + Math.cos(a) * 900 }; cx.strokeStyle = 'rgba(255,255,255,.45)'; cx.setLineDash([8, 8]); cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(...S(M1)); cx.lineTo(...S(end)); cx.stroke(); cx.setLineDash([]); }
+  }
+  // ligne de départ
+  cx.strokeStyle = phase === 'pre' ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.4)'; cx.setLineDash([6, 6]); cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(...S(PIN)); cx.lineTo(...S(COMM)); cx.stroke(); cx.setLineDash([]);
+  // bateau comité
+  { const [x, y] = S(COMM); cx.fillStyle = '#f4f4f0'; cx.strokeStyle = '#30424a'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(x, y, 7 * zoom, 3.5 * zoom, 0.6, 0, 7); cx.fill(); cx.stroke(); cx.fillStyle = '#f08a00'; cx.fillRect(x, y - 12 * zoom, 7 * zoom, 5 * zoom); cx.fillStyle = '#30424a'; cx.fillRect(x - 1, y - 12 * zoom, 1.5, 12 * zoom); }
+  const buoy = (p, label, hot) => { const [x, y] = S(p); cx.fillStyle = '#ff7a00'; cx.strokeStyle = hot ? '#fff' : '#7a3a00'; cx.lineWidth = hot ? 3 : 1.5; cx.beginPath(); cx.arc(x, y, 4.5 * zoom, 0, 7); cx.fill(); cx.stroke(); cx.fillStyle = '#fff'; cx.font = '700 13px Barlow'; cx.textAlign = 'center'; cx.fillText(label, x, y - 9 * zoom); };
+  buoy(PIN, 'Départ', s && (s.k === 'start' || s.k === 'finish'));
+  buoy(M1, '1', s && s.k === 'M1'); buoy(M2, '2', s && s.k === 'M2');
+  // traces et bateaux
+  for (const b of boats) {
+    cx.strokeStyle = b.me ? 'rgba(194,24,122,.55)' : 'rgba(255,255,255,.18)'; cx.lineWidth = 1.5; cx.beginPath(); b.track.forEach((p, i) => i ? cx.lineTo(...S(p)) : cx.moveTo(...S(p))); cx.lineTo(...S(b)); cx.stroke();
+  }
+  for (const b of boats) drawBoat(b, S);
+  // flèche du vent et indicateur de cap vers la marque
+  const w = windAt(me.x, me.y, t);
+  cx.save(); cx.translate(W - 56, 140); cx.fillStyle = '#0f1c22d9'; cx.beginPath(); cx.arc(0, 0, 40, 0, 7); cx.fill();
+  cx.rotate((w.dir + 180) * D); cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, 26); cx.lineTo(0, -24); cx.moveTo(-8, -12); cx.lineTo(0, -26); cx.lineTo(8, -12); cx.stroke(); cx.restore();
+  cx.fillStyle = '#fff'; cx.font = '600 12px Barlow'; cx.textAlign = 'center'; cx.fillText('vent ' + Math.round(w.spd) + ' nd · ' + Math.round((w.dir + 360) % 360) + '°', W - 56, 196);
+  // minicarte
+  const mm = { x: W - 110, y: 210, s: 0.075 };
+  cx.fillStyle = '#0f1c22b3'; cx.fillRect(mm.x - 6, mm.y, 104, 110);
+  const MS = p => [mm.x + 46 + (p.x - (M1.x + M2.x) / 2) * mm.s, mm.y + 55 - (p.y - (M1.y + M2.y) / 2) * mm.s];
+  cx.fillStyle = '#ff7a00'; for (const p of [M1, M2, PIN]) { const [x, y] = MS(p); cx.fillRect(x - 2, y - 2, 4, 4); }
+  for (const b of boats) { const [x, y] = MS(b); cx.fillStyle = b.me ? '#ff4fb0' : '#fff'; cx.beginPath(); cx.arc(x, y, b.me ? 3 : 2, 0, 7); cx.fill(); }
+  updateUI(w);
+}
+function drawBoat(b, S) {
+  const [x, y] = S(b), z = zoom;
+  cx.save(); cx.translate(x, y); cx.rotate(b.hdg * D);
+  cx.fillStyle = b.me ? '#ffffff' : '#eef2f3'; cx.strokeStyle = b.me ? '#c2187a' : '#40525a'; cx.lineWidth = b.me ? 2 : 1;
+  cx.beginPath(); cx.moveTo(0, -4.2 * z); cx.bezierCurveTo(1.6 * z, -2 * z, 1.5 * z, 1.5 * z, 1.1 * z, 2.1 * z); cx.lineTo(-1.1 * z, 2.1 * z); cx.bezierCurveTo(-1.5 * z, 1.5 * z, -1.6 * z, -2 * z, 0, -4.2 * z); cx.fill(); cx.stroke();
+  // voile : bôme du côté sous le vent
+  const side = (b.twa || 0) > 0 ? -1 : 1, ang = (b.boom || 20) * side * D;
+  cx.strokeStyle = b.me ? '#c2187a' : '#fff'; cx.lineWidth = 2.2;
+  cx.beginPath(); cx.moveTo(0, -1.6 * z); cx.lineTo(Math.sin(ang) * 4.6 * z, -1.6 * z + Math.cos(ang) * 4.6 * z); cx.stroke();
+  cx.restore();
+  cx.fillStyle = b.me ? '#ffd1ea' : 'rgba(255,255,255,.85)'; cx.font = (b.me ? '700 ' : '600 ') + '11px Barlow'; cx.textAlign = 'center';
+  cx.fillText(b.me ? 'VOUS' + (b.ocs ? ' · RAPPEL' : '') : b.name + (b.ocs ? ' · R' : ''), x, y + 8 * z + 8);
+}
+function updateUI(w) {
+  if (phase === 'pre') { const r = Math.max(0, -t); $('lTime').textContent = 'Départ dans'; $('iTime').textContent = Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0'); }
+  else { const e = Math.max(0, t); $('lTime').textContent = 'Course'; $('iTime').textContent = Math.floor(e / 60) + ':' + String(Math.floor(e % 60)).padStart(2, '0'); }
+  $('iSpd').textContent = fmt(me.v) + ' nd';
+  const twa = Math.round(me.twa || 0); $('iTwa').textContent = Math.abs(twa) + '° ' + (twa > 0 ? 'Td' : 'Bd');
+  $('iNext').textContent = me.ocs ? 'Rappel !' : SEQ[me.leg].n;
+  const order = [...boats].sort((a, b) => rankScore(b) - rankScore(a)); $('iRank').textContent = (order.indexOf(me) + 1) + '/' + boats.length;
+  $('sheetO').textContent = Math.round(me.boom) + '°';
+  if (autoSheet) $('sheet').value = Math.round(me.boom);
+  $('trimBar').style.width = Math.round((me.eff || 0) * 100) + '%'; $('trimBar').style.background = me.eff > 0.85 ? '#2bd96b' : me.eff > 0.6 ? '#ffcf3a' : '#ff5a4a';
+  if (me.ocs) me.wasOcs = true;
+}
+// ---------- commandes ----------
+const hold = (el, v) => {
+  const on = e => { e.preventDefault(); steer = v; el.classList.add('on'); }, off = () => { if (steer === v) steer = 0; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+};
+hold($('bL'), -1); hold($('bR'), 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === ' ') { e.preventDefault(); tackReq = true; } });
+addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
+$('bTack').onclick = () => { tackReq = true; };
+$('bAuto').onclick = () => { autoSheet = !autoSheet; $('bAuto').setAttribute('aria-pressed', autoSheet); msg(autoSheet ? 'Écoute réglée automatiquement' : 'À vous de régler l\u2019écoute : la jauge doit rester verte'); };
+$('bLay').onclick = () => { laylines = !laylines; $('bLay').setAttribute('aria-pressed', laylines); };
+$('sheet').oninput = () => { if (autoSheet) { autoSheet = false; $('bAuto').setAttribute('aria-pressed', false); } };
+$('bFast').onclick = () => { fast = fast === 1 ? 2 : fast === 2 ? 4 : 1; $('bFast').textContent = '×' + fast; };
+$('bPause').onclick = () => { if (phase === 'end' || phase === 'brief') return; paused = !paused; $('bPause').textContent = paused ? 'Reprendre' : 'Pause'; };
+for (const c of document.querySelectorAll('[data-w]')) c.onclick = () => { TWS = +c.dataset.w; for (const x of document.querySelectorAll('[data-w]')) x.setAttribute('aria-pressed', x === c); };
+for (const c of document.querySelectorAll('[data-l]')) c.onclick = () => { level = +c.dataset.l; for (const x of document.querySelectorAll('[data-l]')) x.setAttribute('aria-pressed', x === c); };
+function go() { signals = { 30: 0, 10: 0 }; lastWarn = false; setup(); $('brief').hidden = true; $('end').hidden = true; paused = false; $('bPause').textContent = 'Pause'; horn(1); msg('Une minute avant le départ : placez-vous derrière la ligne'); }
+$('bGo').onclick = go; $('bAgain').onclick = go;
+$('bConf').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
+setup(); requestAnimationFrame(loop);
+window.__regate = { get me() { return me; }, get boats() { return boats; }, get phase() { return phase; }, setT(v) { t = v; }, set fast(v) { fast = v; }, SEQ, M1, M2, PIN, COMM, finish };
+}
+</script>
+</body>
+</html>
