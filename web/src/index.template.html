@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ManaSail Simulator</title>
+<meta name="claude:search" content="Simulateur 2D de manœuvre de port pour catamaran de croisière, vu du dessus comme une carte marine. On pilote deux moteurs et la barre pour s'amarrer cul à quai à la pendille, avec vent, rafales, courant et chargement réglables, puis on passe les amarres et on reprend la pendille. Prototype de jeu d'entraînement nautique avec score, instruments et débriefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un poste de pilotage sérieux et calme, comme une passerelle de nuit bien rangée.
+   IDEA: une carte marine SHOM vue du dessus, à côté d'un panneau d'instruments de cockpit.
+   PICTURE: le port en plan, le catamaran au centre, ses poussées et ses amarres dessinées.
+   COLOUR and TYPE: bleu-vert de carte, sable de terre, magenta de route marine ; Barlow et Barlow Condensed pour les chiffres d'instruments.
+   LAYOUT: plein écran, carte à gauche et panneau à droite en paysage, panneau sous la carte en portrait. */
+:root{color-scheme:light dark;
+--sea:light-dark(#cfe5ee,#0f2a36);--sea2:light-dark(#bcd9e6,#123341);--land:light-dark(#efe2bd,#3a3528);--quay:light-dark(#b9ad8e,#6b6350);
+--ink:light-dark(#10232c,#e6eef1);--quiet:light-dark(#4c6470,#93a9b3);--panel:#132028;--panel2:#1b2b35;--pink:#c2187a;--teal:#0a8f8f;--ok:#2f9e5b;--warn:#d98a12;--bad:#d1392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--panel);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
+.stage{position:relative;overflow:hidden;background:var(--sea)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font:700 18px/1 'Barlow Condensed',sans-serif;color:var(--ink);background:color-mix(in srgb,var(--sea) 70%,transparent);padding:8px 10px;border-radius:10px;margin-right:auto}
+.brand small{display:block;font:500 12px Barlow;color:var(--quiet);margin-top:3px}
+.seg{display:flex;background:#132028e6;border-radius:12px;padding:3px}
+.seg button{background:none;color:#cfe0e6;min-height:40px;padding:0 14px;font-weight:600}
+.seg button[aria-pressed=true]{background:#e9f3f5;color:#10232c}
+.icon{background:#132028e6;color:#e9f3f5;font-weight:600}
+.toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#132028f0;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;max-width:min(560px,90%);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}.toast.bad{background:#a52a1ff0}.toast.good{background:#1f7a46f0}
+.task{position:absolute;left:10px;bottom:10px;background:#132028e6;color:#e9f3f5;border-radius:12px;padding:10px 14px;max-width:min(460px,70%);font-size:15px}
+.task b{display:block;font:600 12px Barlow;color:#8fb3bf;letter-spacing:.02em;margin-bottom:2px}
+</style>
+<div class="app">
+<main class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="top">
+    <div class="brand">ManaSail<small id="scnName">Amarrage à la pendille · Catamaran 42 pi</small></div>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="vMap" aria-pressed="false">Carte</button>
+      <button id="vBoat" aria-pressed="true">Bateau</button>
+    </div>
+    <button class="icon" id="btnSound" aria-label="Son">Son : oui</button>
+    <button class="icon" id="btnPause">Pause</button>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="task" id="task"><b>Mission</b><span id="taskTxt">Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.</span></div>
+</main>
+
+<style>
+.panel{background:var(--panel);color:#e9f3f5;display:flex;flex-direction:column;gap:12px;padding:12px;overflow-y:auto}
+.inst{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dial{background:#0a1419;border:1px solid #2b3d47;border-radius:12px;padding:8px 10px}
+.dial span{display:block;font:600 11.5px Barlow;color:#8fb3bf}
+.dial strong{font:600 30px/1.1 'Barlow Condensed',sans-serif;color:#f4fbfd;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dial em{font:500 14px Barlow;font-style:normal;color:#8fb3bf;margin-left:3px}
+.dial.alert strong{color:#ffb2a6}
+.block{background:var(--panel2);border-radius:14px;padding:10px}
+.block h3{margin:0 0 8px;font:600 13px Barlow;color:#8fb3bf;display:flex;justify-content:space-between;align-items:center}
+.throttles{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.track{position:relative;height:210px;background:#0a1419;border:1px solid #2b3d47;border-radius:14px;touch-action:none}
+.track::before{content:'';position:absolute;left:10px;right:10px;top:50%;border-top:2px dashed #3c5562}
+.track .lbl{position:absolute;left:0;right:0;text-align:center;font:600 12px Barlow;color:#6f8f9b}
+.track .lbl.av{top:6px}.track .lbl.ar{bottom:6px}
+.cran{position:absolute;left:4px;right:4px;background:#24384a;border-top:1px solid #4d6876;border-bottom:1px solid #4d6876}
+.clbl{position:absolute;right:8px;transform:translateY(-50%);font:600 10.5px Barlow;color:#6f8f9b;pointer-events:none}
+.knob{position:absolute;z-index:1;left:8px;right:8px;height:44px;margin-top:-22px;border-radius:10px;background:linear-gradient(#e9f3f5,#b9cdd4);box-shadow:0 2px 0 #6f8f9b,0 6px 14px #0008;display:grid;place-items:center;font:700 15px 'Barlow Condensed';color:#10232c}
+.knob.fwd{background:linear-gradient(#c9f2d8,#7fcf9d)}.knob.rev{background:linear-gradient(#ffd3cc,#ee8e80)}.knob.dead{background:#556}
+.eng{text-align:center;font:600 12px Barlow;color:#8fb3bf;margin-top:6px}
+.eng b{display:block;font:600 18px 'Barlow Condensed';color:#f4fbfd}
+.couple{writing-mode:vertical-rl;transform:rotate(180deg);background:#24384a;color:#cfe0e6;font-weight:600;font-size:13px;padding:10px 6px;min-height:0}
+.couple[aria-pressed=true]{background:var(--teal);color:#fff}
+.wheelWrap{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center}
+#wheel{width:120px;height:120px;touch-action:none;cursor:grab}
+.rud strong{font:600 26px 'Barlow Condensed';display:block}
+.rud span{font-size:13px;color:#8fb3bf}
+.rud button{margin-top:6px;background:#24384a;color:#e9f3f5;min-height:40px}
+.actions{display:grid;gap:8px}
+.act{background:#24384a;color:#e9f3f5;font-weight:600;text-align:left;display:flex;justify-content:space-between;align-items:center}
+.act:disabled{opacity:.45;cursor:default}
+.act.ready{background:var(--pink);color:#fff;animation:pulse 1.4s infinite}
+.act.done{background:#1f5a3a;color:#c9f2d8}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #c2187a44}}
+.score{font:600 13px Barlow;color:#8fb3bf;display:flex;justify-content:space-between}
+.score b{color:#f4fbfd;font:600 18px 'Barlow Condensed'}
+@media (max-height:900px) and (orientation:landscape){.track{height:160px}.panel{gap:8px}.block{padding:8px}.act{min-height:40px}#wheel{width:100px;height:100px}.wheelWrap{grid-template-columns:100px 1fr}}
+@media (max-width:900px),(orientation:portrait){
+  .app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .panel{display:grid;grid-template-columns:1fr 1fr;align-content:start;max-height:48vh}
+  .inst,.actions{grid-column:1/-1}.inst{grid-template-columns:repeat(4,1fr)}
+  .track{height:150px}
+}
+@media (max-width:560px){.panel{grid-template-columns:1fr}.inst{grid-template-columns:1fr 1fr}.brand small{display:none}}
+</style>
+<aside class="panel" aria-label="Cockpit">
+  <div class="inst">
+    <div class="dial"><span>Vitesse sol</span><strong id="iSog">0,0</strong><em>nd</em></div>
+    <div class="dial"><span>Cap compas</span><strong id="iHdg">090</strong><em>°</em></div>
+    <div class="dial"><span>Vent apparent</span><strong id="iAws">0</strong><em id="iAwa">nd</em></div>
+    <div class="dial" id="dGap"><span>Poupe → quai</span><strong id="iGap">–</strong><em>m</em></div>
+  </div>
+  <div class="block">
+    <h3>Manettes moteur <span>bâbord · tribord</span></h3>
+    <div class="throttles">
+      <div><div class="track" id="tP"><span class="lbl av">AVANT</span><span class="lbl ar">ARRIÈRE</span><i class="cran" style="top:calc(22px + 0.36 * (100% - 44px));height:calc(0.09 * (100% - 44px))"></i><i class="cran" style="top:calc(22px + 0.55 * (100% - 44px));height:calc(0.09 * (100% - 44px))"></i><span class="clbl" style="top:calc(22px + 0.405 * (100% - 44px))">lent</span><span class="clbl" style="top:calc(22px + 0.595 * (100% - 44px))">lent</span><div class="knob" id="kP">N</div></div><div class="eng">Bâbord<b id="rP">N</b></div></div>
+      <button class="couple" id="btnCouple" aria-pressed="false">Coupler</button>
+      <div><div class="track" id="tS"><span class="lbl av">AVANT</span><span class="lbl ar">ARRIÈRE</span><i class="cran" style="top:calc(22px + 0.36 * (100% - 44px));height:calc(0.09 * (100% - 44px))"></i><i class="cran" style="top:calc(22px + 0.55 * (100% - 44px));height:calc(0.09 * (100% - 44px))"></i><span class="clbl" style="top:calc(22px + 0.405 * (100% - 44px))">lent</span><span class="clbl" style="top:calc(22px + 0.595 * (100% - 44px))">lent</span><div class="knob" id="kS">N</div></div><div class="eng">Tribord<b id="rS">N</b></div></div>
+    </div>
+  </div>
+  <div class="block">
+    <h3>Barre à roue</h3>
+    <div class="wheelWrap">
+      <svg id="wheel" viewBox="-60 -60 120 120" aria-label="Barre à roue"><g id="wheelG" stroke="#cfe0e6" fill="none" stroke-linecap="round">
+        <circle r="50" stroke-width="7"/><circle r="9" stroke-width="5"/>
+        <path d="M0-9V-50M0 9V50M-9 0H-50M9 0H50M-6-6L-35-35M6 6L35 35M6-6L35-35M-6 6L-35 35" stroke-width="4"/>
+        <circle cy="-50" r="5" fill="#c2187a" stroke="none"/></g></svg>
+      <div class="rud"><span>Safrans</span><strong id="iRud">0°</strong><button id="btnCenter">Barre au centre</button></div>
+    </div>
+  </div>
+  <div class="block actions">
+    <h3>Équipage</h3>
+    <button class="act" id="aLines" disabled><span>Passer les amarres arrière</span><span id="aLinesS">—</span></button>
+    <button class="act" id="aPend" disabled><span>Reprendre la pendille à l'avant</span><span id="aPendS">—</span></button>
+    <button class="act" id="aStop" disabled><span>Point mort et couper les moteurs</span><span>⏻</span></button>
+    <div class="score"><span>Score en cours</span><b id="iScore">100</b></div>
+  </div>
+</aside>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#0b161cd9;display:grid;place-items:center;padding:16px;z-index:10;overflow-y:auto}
+.ov[hidden]{display:none}
+.card{background:#f6f9fa;color:#10232c;border-radius:18px;max-width:880px;width:100%;padding:clamp(18px,3vw,30px);box-shadow:0 20px 60px #0008;max-height:calc(100dvh - 32px);overflow-y:auto}
+.card h2{font:700 34px/1.05 'Barlow Condensed',sans-serif;margin:0 0 6px;text-wrap:balance}
+.card p.lead{margin:0 0 16px;color:#4c6470;max-width:62ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.card h4{margin:0 0 8px;font:600 14px Barlow;color:#0a6f70}
+.scn{display:grid;gap:6px;margin-bottom:14px}
+.scn button{background:#e3edf0;color:#10232c;text-align:left;padding:8px 12px;display:block}
+.scn button[aria-pressed=true]{background:#10232c;color:#fff}
+.scn small{display:block;font-size:13px;opacity:.75}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;margin:6px 0;font-size:15px}
+.row output{font-weight:600;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:#0a8f8f;height:32px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:#e3edf0;color:#10232c;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{background:#0a8f8f;color:#fff}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #dde7ea;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#0a8f8f;margin-top:1px}
+details{margin-top:14px;background:#e9f1f3;border-radius:12px;padding:10px 14px}
+details summary{font-weight:600;cursor:pointer;min-height:32px}
+details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
+.go{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.primary{background:#c2187a;color:#fff;font-weight:700;font-size:17px;padding:0 24px}
+.ghost{background:#e3edf0;color:#10232c;font-weight:600}
+.stars{font-size:40px;letter-spacing:4px;color:#d99a12}
+.big{font:700 64px/1 'Barlow Condensed';color:#10232c}
+.events{list-style:none;padding:0;margin:10px 0}
+.events li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #dde7ea;font-size:15px}
+.events li b{white-space:nowrap}.events .neg{color:#b02b1f}.events .pos{color:#1f7a46}
+.tips li{margin:6px 0}
+.note{font-size:13px;color:#4c6470;margin-top:12px}
+</style>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2>Amarrage cul à quai, à la pendille</h2>
+    <p class="lead">Rentrez votre catamaran de 42 pieds en marche arrière dans la place libre, tenez-le pendant que l'équipage passe les amarres arrière, puis reprenez la pendille à l'avant. Deux moteurs, une barre, et le vent qui ne vous aide pas.</p>
+    <div class="grid2">
+      <div>
+        <h4>Conditions</h4>
+        <div class="scn" id="scnList"></div>
+        <div class="row"><label for="wS">Vent</label><input type="range" id="wS" min="0" max="25" step="1"><output id="wSo"></output></div>
+        <div class="row"><label for="wD">Vient du</label><input type="range" id="wD" min="0" max="350" step="10"><output id="wDo"></output></div>
+        <div class="row"><label for="cS">Courant</label><input type="range" id="cS" min="0" max="2" step="0.1"><output id="cSo"></output></div>
+        <div class="row"><label for="cD">Porte vers</label><input type="range" id="cD" min="0" max="350" step="10"><output id="cDo"></output></div>
+        <div class="toggles">
+          <button class="chip" id="tGust" aria-pressed="false">Rafales</button>
+          <button class="chip" id="tLoad" aria-pressed="false">Bateau chargé</button>
+          <button class="chip" id="tHelp" aria-pressed="true">Aides visuelles</button>
+        </div>
+      </div>
+      <div>
+        <h4>Préparation avant d'entrer au port</h4>
+        <label class="check"><input type="checkbox" id="p1">Pare-battages en place des deux bords, à hauteur des voisins</label>
+        <label class="check"><input type="checkbox" id="p2">Amarres arrière préparées, lovées, tournées à bord</label>
+        <label class="check"><input type="checkbox" id="p3">Équipier à l'avant avec la gaffe, prêt pour la pendille</label>
+        <label class="check"><input type="checkbox" id="p4">Arrivée annoncée à la capitainerie (VHF canal du port), place attribuée</label>
+        <details><summary>Rappel de la manœuvre en 7 étapes</summary><ol>
+          <li>Préparer le bateau avant l'entrée : pare-battages, amarres, gaffe.</li>
+          <li>S'annoncer à la capitainerie et attendre l'attribution de la place.</li>
+          <li>Repérer la place, les pendilles et le vent. Se présenter en marche arrière, à 0,5 nœud maximum.</li>
+          <li>Diriger avec les moteurs plutôt qu'avec la barre : un moteur en avant, l'autre en arrière pour pivoter.</li>
+          <li>À 1 ou 2 mètres du quai, tenir la position : l'équipier passe les amarres arrière.</li>
+          <li>Garder une marche avant lente sur les amarres pendant que l'équipier remonte la pendille et l'étarque à l'avant.</li>
+          <li>Point mort, couper les moteurs, régler les amarres, sortir la passerelle.</li>
+        </ol><p class="note">Bienséance : pare-battages côté voisins, demander un coup de main sur le quai, ne jamais prendre ni couper la pendille d'une autre place, pas d'hélice au-dessus des pendilles voisines.</p></details>
+      </div>
+    </div>
+    <div class="go"><span class="note" style="margin:auto auto auto 0">Manettes : faites glisser la poignée, ou touchez au-dessus ou en dessous pour avancer d’un cran. Clavier : Q/A bâbord, E/D tribord, flèches barre, espace point mort.</span><button class="primary" id="btnGo">Larguer les amarres</button></div>
+  </div>
+</div>
+
+<div class="ov" id="debrief" hidden>
+  <div class="card">
+    <div class="grid2">
+      <div>
+        <h2 id="dTitle">Bien amarré</h2>
+        <div class="stars" id="dStars">★★★</div>
+        <div class="big" id="dScore">100</div>
+        <p class="lead" id="dSub">points · durée</p>
+        <p class="note" id="dBest"></p>
+      </div>
+      <div>
+        <h4>Ce qui s'est passé</h4>
+        <ul class="events" id="dEvents"></ul>
+        <h4>Pour la prochaine fois</h4>
+        <ul class="tips" id="dTips"></ul>
+      </div>
+    </div>
+    <div class="go"><button class="ghost" id="btnConditions">Changer les conditions</button><button class="primary" id="btnRetry">Recommencer</button></div>
+  </div>
+</div>
+
+<script>/*SIM*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

@@ -1,0 +1,577 @@
+{
+const S = Sim, $ = id => document.getElementById(id);
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const card = d => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+
+// ---------- Scénarios ----------
+const SCENARIOS = [
+  { id: 'calme', name: 'Calme plat', note: 'Pour prendre en main les deux moteurs', wS: 3, wD: 180, cS: 0, cD: 90, gust: false },
+  { id: 'travers', name: 'Vent de travers', note: '12 nd d’ouest, le bateau dérive vers les voisins', wS: 12, wD: 270, cS: 0, cD: 90, gust: true },
+  { id: 'terre', name: 'Vent de terre', note: '15 nd du quai, il repousse la poupe vers le large', wS: 15, wD: 0, cS: 0, cD: 90, gust: true },
+  { id: 'large', name: 'Vent du large et courant', note: '10 nd vers le quai, courant traversier 0,8 nd', wS: 10, wD: 190, cS: 0.8, cD: 90, gust: true },
+];
+let cfg = { ...SCENARIOS[0], loaded: false, help: true };
+try { const saved = JSON.parse(localStorage.getItem('manasail.cfg') || 'null'); if (saved) cfg = { ...cfg, ...saved }; } catch (e) {}
+
+// ---------- État ----------
+const marina = S.makeMarina();
+let boat, env, t, phase, events, score, ctrl, trail, lastHit, prep, camera, view = 'boat', paused = true, crew = null, stopped = false;
+ctrl = { throttle: [0, 0], lever: [0, 0], rudder: 0 };
+// Commande monolevier : point mort, cran embrayé au ralenti, puis accélération
+const NEUTRAL = 0.10, CRAN_END = 0.28, CRAN = 0.19, IDLE = 0.10, SHIFT_DELAY = 0.6;
+const gear = [0, 0], gearT = [0, 0];
+const thrustFrac = a => a < CRAN_END ? IDLE : IDLE + (a - CRAN_END) / (1 - CRAN_END) * (1 - IDLE);
+const LEVER_STEPS = (() => { const g = []; for (let v = 0.36; v <= 1.001; v += 0.08) g.push(+v.toFixed(2)); return [...g.map(v => -v).reverse(), -CRAN, 0, CRAN, ...g]; })();
+function engineCmd(dt) {
+  for (let i = 0; i < 2; i++) {
+    const l = ctrl.lever[i], want = Math.abs(l) < NEUTRAL ? 0 : Math.sign(l);
+    if (want === 0) { gear[i] = 0; gearT[i] = 0; }
+    else if (gear[i] !== want) {
+      gear[i] = 0; gearT[i] += dt;
+      if (gearT[i] >= SHIFT_DELAY) {
+        gear[i] = want; gearT[i] = 0; clunk();
+        if (Math.abs(l) > 0.45 && t - (lastHit['inv' + i] ?? -9) > 5) { addEvent('Inverseur ' + (i ? 'tribord' : 'bâbord') + ' embrayé avec les gaz ouverts : passez par le ralenti', -5); toast('Embrayage brutal : repassez par le cran de ralenti', 'bad'); lastHit['inv' + i] = t; }
+      }
+    }
+    ctrl.throttle[i] = gear[i] && gear[i] === want ? gear[i] * thrustFrac(Math.abs(l)) : 0;
+  }
+}
+let coupled = false;
+
+function newRun() {
+  const st = marina.start;
+  boat = S.makeBoat(S.CATA42, { x: st.x, y: st.y, headingDeg: st.headingDeg, u: st.u, loaded: cfg.loaded });
+  env = { wind: S.windVector(cfg.wD, cfg.wS), current: S.currentVector(cfg.cD, cfg.cS), gusts: cfg.gust ? 0.35 : 0 };
+  t = 0; phase = 'approach'; events = []; score = 100; trail = []; lastHit = {}; crew = null; stopped = false;
+  ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0;
+  prep = ['p1', 'p2', 'p3', 'p4'].map(id => $(id).checked);
+  const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant', 'Arrivée non annoncée à la capitainerie'];
+  prep.forEach((ok, i) => { if (!ok) addEvent(prepNames[i], -5); });
+  camera = null;
+  setTask('Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.');
+  updateButtons();
+}
+function addEvent(txt, pts) {
+  events.push({ t, txt, pts }); score = Math.max(0, score + pts);
+  $('iScore').textContent = score;
+}
+function setTask(s) { $('taskTxt').textContent = s; }
+let toastTimer;
+function toast(msg, kind = '') {
+  const el = $('toast'); el.textContent = msg; el.className = 'toast on ' + kind;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = 'toast', 2800);
+}
+
+// ---------- Son ----------
+const audio = { on: true, ctx: null, eng: [] };
+function audioStart() {
+  if (audio.ctx || !audio.on) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; audio.ctx = new AC();
+    for (let i = 0; i < 2; i++) {
+      const o = audio.ctx.createOscillator(), f = audio.ctx.createBiquadFilter(), g = audio.ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 34 + i * 3; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0;
+      o.connect(f); f.connect(g); g.connect(audio.ctx.destination); o.start(); audio.eng.push({ o, g });
+    }
+  } catch (e) { audio.ctx = null; }
+}
+function audioEngines() {
+  if (!audio.ctx) return;
+  audio.eng.forEach((e, i) => {
+    const la = Math.abs(ctrl.lever[i]), th = boat.fouled[i] || stopped || la < CRAN_END ? 0 : (la - CRAN_END) / (1 - CRAN_END);
+    const on = audio.on && !paused && !stopped && !boat.fouled[i];
+    e.g.gain.setTargetAtTime(on ? 0.035 + 0.05 * th : 0, audio.ctx.currentTime, 0.1);
+    e.o.frequency.setTargetAtTime(34 + i * 3 + 46 * th, audio.ctx.currentTime, 0.3);
+  });
+}
+function clunk() {
+  if (!audio.ctx || !audio.on) return;
+  const c = audio.ctx, now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(60, now + 0.08);
+  g.gain.setValueAtTime(0.15, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.14);
+}
+function beep(kind) {
+  if (!audio.ctx || !audio.on) return;
+  const c = audio.ctx, now = c.currentTime;
+  const notes = kind === 'good' ? [523, 659, 784] : kind === 'ok' ? [660] : [110, 82];
+  notes.forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, now + i * 0.12); g.gain.exponentialRampToValueAtTime(0.12, now + i * 0.12 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.3);
+    o.connect(g); g.connect(c.destination); o.start(now + i * 0.12); o.stop(now + i * 0.12 + 0.35);
+  });
+}
+
+// ---------- Boucle de simulation ----------
+const DT = 1 / 120;
+let acc = 0, lastTs = 0, uiTick = 0;
+function loop(ts) {
+  const dtReal = Math.min(0.1, (ts - lastTs) / 1000 || 0); lastTs = ts;
+  if (!paused && boat) {
+    acc += dtReal;
+    while (acc >= DT) { simStep(DT); acc -= DT; }
+  }
+  if (boat) draw();
+  if ((uiTick += dtReal) > 0.1) { uiTick = 0; if (boat) updateUI(); }
+  // point d'accès pour les tests automatiques
+window.__manasail = { place(x, y, h) { Object.assign(boat, { x, y, psi: h * S.DEG, u: 0, v: 0, r: 0 }); }, state: () => ({ phase, score, events, stopped: !!stopped }) };
+requestAnimationFrame(loop);
+}
+
+function simStep(dt) {
+  engineCmd(dt);
+  const prev = { x: boat.x, y: boat.y, psi: boat.psi };
+  const c = stopped ? { throttle: [0, 0], rudder: ctrl.rudder } : ctrl;
+  S.step(boat, c, env, t, dt); t += dt;
+  // pendille qu'on étarque progressivement
+  const pd = boat.lines.find(l => l.name === 'pendille');
+  if (pd && pd.rest > pd.tighten) pd.rest = Math.max(pd.tighten, pd.rest - 0.35 * dt);
+
+  // contacts
+  const hits = S.obstaclesHit(boat, marina);
+  if (hits.length) {
+    const g = S.groundVelocity(boat, env), sp = Math.hypot(g.x, g.y) + Math.abs(boat.r) * 6;
+    Object.assign(boat, prev);
+    boat.u *= -0.25; boat.v *= -0.25; boat.r *= -0.25;
+    for (const h of hits) {
+      if (t - (lastHit[h] ?? -9) > 2) {
+        const kn = sp / S.KN;
+        if (kn < 0.5 && prep[0]) { addEvent('Contact léger contre ' + h + ' (' + fmt(kn) + ' nd), amorti par les pare-battages', -5); toast('Contact léger contre ' + h, ''); beep('ok'); }
+        else { addEvent('Choc contre ' + h + ' à ' + fmt(kn) + ' nd' + (prep[0] ? '' : ', sans pare-battages'), -20); toast('Choc contre ' + h + ' !', 'bad'); beep('bad'); }
+      }
+      lastHit[h] = t;
+    }
+  }
+  // pendilles dans les hélices
+  if (!stopped) for (const i of S.checkFouling(boat, marina, ctrl)) {
+    const side = i ? 'tribord' : 'bâbord';
+    addEvent('Pendille voisine prise dans l’hélice ' + side + ', moteur calé', -25);
+    toast('Pendille dans l’hélice ' + side + ' ! Moteur ' + side + ' calé.', 'bad'); beep('bad');
+  }
+  if (t % 0.5 < dt) { trail.push({ x: boat.x, y: boat.y }); if (trail.length > 160) trail.shift(); }
+
+  // équipage au travail
+  const ds = S.dockState(boat, marina, env);
+  if (crew) {
+    crew.left -= dt;
+    const holding = crew.kind === 'lines' ? (Math.abs(ds.lateral) < 2 && ds.gap > 0.1 && ds.gap < 3 && ds.headingErr < 20) : true;
+    if (!holding) {
+      toast('Trop loin : l’équipier n’a pas pu passer les amarres', 'bad'); beep('bad');
+      addEvent('Amarres arrière ratées, bateau écarté de la place', -10); crew = null; updateButtons();
+    } else if (crew.left <= 0) {
+      if (crew.kind === 'lines') {
+        S.attachSternLines(boat, marina); phase = 'sternLines';
+        addEvent('Amarres arrière passées et tournées', 0); toast('Amarres arrière tournées', 'good'); beep('ok');
+        setTask('Gardez une marche avant lente sur les amarres, puis demandez la pendille.');
+      } else {
+        S.attachPendille(boat, marina); phase = 'pendille';
+        addEvent('Pendille reprise et étarquée à l’avant', 0); toast('Pendille étarquée', 'good'); beep('ok');
+        setTask('Le bateau est tenu : point mort et coupez les moteurs.');
+      }
+      crew = null; updateButtons();
+    }
+  }
+  if (phase === 'approach' && t > 1) {
+    const inPos = S.inPosition(ds, cfg.help ? 1.15 : 1);
+    if (inPos !== $('aLines').classList.contains('ready')) updateButtons();
+  }
+  if (stopped && phase === 'pendille' && !paused) {
+    if ((stopped.wait -= dt) <= 0) finish();
+  }
+}
+
+function finish() {
+  paused = true;
+  const ds = S.dockState(boat, marina, env);
+  const ok = ds.gap > 0.1 && ds.gap < 3 && ds.headingErr < 25;
+  if (!ok) addEvent('Bateau mal positionné une fois amarré', -15);
+  if (t > 420) addEvent('Manœuvre longue (plus de 7 min)', -10);
+  score = Math.max(0, score);
+  const stars = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  $('dTitle').textContent = stars >= 2 ? 'Bien amarré, Capt’n' : stars ? 'Amarré, mais pas sans frayeurs' : 'Amarré… les voisins s’en souviendront';
+  $('dStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('dScore').textContent = score;
+  $('dSub').textContent = 'points · ' + Math.floor(t / 60) + ' min ' + String(Math.round(t % 60)).padStart(2, '0') + ' s · ' + SCN().name.toLowerCase();
+  let best = 0; const key = 'manasail.best.' + cfg.id;
+  try { best = +localStorage.getItem(key) || 0; if (score > best) localStorage.setItem(key, score); } catch (e) {}
+  $('dBest').textContent = score > best ? (best ? 'Nouveau record sur ce scénario (ancien : ' + best + ').' : 'Premier score enregistré sur ce scénario.') : 'Record sur ce scénario : ' + best + '.';
+  $('dEvents').innerHTML = '';
+  for (const e of events) {
+    const li = document.createElement('li'); const a = document.createElement('span'); const b = document.createElement('b');
+    a.textContent = e.txt; b.textContent = e.pts ? e.pts : '✓'; b.className = e.pts < 0 ? 'neg' : 'pos';
+    li.append(a, b); $('dEvents').append(li);
+  }
+  const tips = [];
+  const has = s => events.some(e => e.txt.includes(s));
+  if (has('Choc')) tips.push('Dans les dix derniers mètres, ne dépassez pas 0,5 nœud. Un coup d’avant bref suffit pour casser l’erre.');
+  if (has('hélice')) tips.push('Restez à l’écart des pendilles voisines près du quai, ou passez au point mort au moment de les survoler.');
+  if (has('ratées')) tips.push('Stabilisez le bateau à 1 ou 2 m du quai, cap à 180°, avant d’envoyer l’équipier aux amarres.');
+  if (prep.some(p => !p)) tips.push('La préparation se fait avant d’entrer au port : c’est la moitié de la réussite.');
+  if (cfg.wS >= 10) tips.push('Par vent de travers, présentez-vous légèrement au vent de la place : la dérive vous ramènera dessus.');
+  if (!tips.length) tips.push('Propre. Essayez maintenant avec rafales et bateau chargé, ou sans les aides visuelles.');
+  $('dTips').innerHTML = ''; for (const s of tips) { const li = document.createElement('li'); li.textContent = s; $('dTips').append(li); }
+  $('debrief').hidden = false; beep(stars >= 2 ? 'good' : 'ok'); audioEngines();
+}
+
+// ---------- Boutons d'équipage ----------
+function updateButtons() {
+  const ds = boat ? S.dockState(boat, marina, env) : null;
+  const inPos = ds && S.inPosition(ds, cfg.help ? 1.15 : 1);
+  const L = $('aLines'), P = $('aPend'), X = $('aStop');
+  L.className = 'act'; P.className = 'act'; X.className = 'act';
+  L.disabled = !(phase === 'approach' && inPos && !crew);
+  if (phase === 'approach' && inPos && !crew) L.classList.add('ready');
+  if (phase !== 'approach') { L.classList.add('done'); L.disabled = true; }
+  $('aLinesS').textContent = phase !== 'approach' ? '✓' : crew && crew.kind === 'lines' ? Math.ceil(crew.left) + ' s' : '—';
+  P.disabled = !(phase === 'sternLines' && !crew);
+  if (phase === 'sternLines' && !crew) P.classList.add('ready');
+  if (phase === 'pendille') { P.classList.add('done'); P.disabled = true; }
+  $('aPendS').textContent = phase === 'pendille' ? '✓' : crew && crew.kind === 'pend' ? Math.ceil(crew.left) + ' s' : '—';
+  X.disabled = !(phase === 'pendille' && !stopped);
+  if (phase === 'pendille' && !stopped) X.classList.add('ready');
+}
+$('aLines').onclick = () => {
+  if (!prep[1]) { addEvent('Amarres non préparées : 6 s perdues à les sortir du coffre', -5); }
+  crew = { kind: 'lines', left: prep[1] ? 6 : 12 }; toast('L’équipier passe les amarres arrière… tenez la position'); updateButtons();
+};
+$('aPend').onclick = () => {
+  crew = { kind: 'pend', left: prep[2] ? 8 : 14 }; toast('L’équipier remonte la pendille vers l’avant…');
+  if (!prep[2]) addEvent('Personne à l’avant : la pendille prend plus de temps', -5); updateButtons();
+};
+$('aStop').onclick = () => {
+  const moving = ctrl.lever.some(v => Math.abs(v) >= NEUTRAL);
+  if (moving) addEvent('Moteurs coupés sans repasser au point mort', -5);
+  stopped = { wait: 4 }; ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; renderThrottles(); updateButtons();
+  setTask('Moteurs coupés. Le bateau se pose sur ses amarres…');
+};
+
+// ---------- Dessin ----------
+const cv = $('cv'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR;
+}
+new ResizeObserver(resize).observe(cv);
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
+function css(v) { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; }
+let colors = {};
+function readColors() { colors = { sea: css('--sea'), sea2: css('--sea2'), land: css('--land'), quay: css('--quay'), ink: css('--ink'), quiet: css('--quiet') }; }
+readColors();
+new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', readColors);
+
+function targetCam() {
+  if (view === 'map') {
+    const sc = Math.min(W / 96, H / 82);
+    return { x: 0, y: -27, s: sc };
+  }
+  const sc = Math.max(10, Math.min(W, H) / 34);
+  return { x: boat.x, y: boat.y, s: sc };
+}
+function draw() {
+  const tc = targetCam();
+  if (!camera) camera = { ...tc };
+  const k = 0.12; camera.x += (tc.x - camera.x) * k; camera.y += (tc.y - camera.y) * k; camera.s += (tc.s - camera.s) * k;
+  const s = camera.s;
+  const X = x => W / 2 + (x - camera.x) * s, Y = y => H / 2 - (y - camera.y) * s;
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.fillStyle = colors.sea; cx.fillRect(0, 0, W, H);
+
+  // quadrillage de carte, 10 m
+  cx.strokeStyle = colors.sea2; cx.lineWidth = 1;
+  const x0 = Math.floor((camera.x - W / 2 / s) / 10) * 10, y0 = Math.floor((camera.y - H / 2 / s) / 10) * 10;
+  cx.beginPath();
+  for (let x = x0; x < camera.x + W / 2 / s; x += 10) { cx.moveTo(X(x), 0); cx.lineTo(X(x), H); }
+  for (let y = y0; y < camera.y + H / 2 / s; y += 10) { cx.moveTo(0, Y(y)); cx.lineTo(W, Y(y)); }
+  cx.stroke();
+
+  // terre et quai
+  cx.fillStyle = colors.land; cx.fillRect(0, 0, W, Math.max(0, Y(0)));
+  cx.fillStyle = colors.quay; cx.fillRect(0, Y(0) - 1.6 * s, W, 1.6 * s);
+  cx.fillStyle = colors.quiet; cx.font = '600 ' + Math.max(11, 1.4 * s) + 'px Barlow';
+  if (Y(0) > 30) { cx.fillText('QUAI', X(22), Y(0) - 2.6 * s); }
+  for (let k2 = -4; k2 <= 4; k2++) for (const dx of [-3.6, 3.6]) { const bx = S.slotX(k2) + dx; dot(X(bx), Y(-0.3), Math.max(2.5, 0.3 * s), '#4a4a44'); }
+  // ponton d'en face
+  cx.fillStyle = colors.quay; cx.fillRect(0, Y(-60), W, 2.2 * s);
+  cx.fillStyle = colors.land; cx.fillRect(0, Y(-62.2), W, Math.max(0, H - Y(-62.2)));
+
+  // pendilles
+  for (const p of marina.pendilles) {
+    const mine = p.slot === 0;
+    cx.setLineDash([0.8 * s, 0.6 * s]);
+    cx.strokeStyle = mine ? '#c2187a' : 'rgba(194,24,122,.45)'; cx.lineWidth = mine ? 2 : 1.4;
+    if (!(mine && boat.lines.some(l => l.name === 'pendille'))) { cx.beginPath(); cx.moveTo(X(p.ax), Y(p.ay)); cx.lineTo(X(p.bx), Y(p.by)); cx.stroke(); }
+    cx.setLineDash([]);
+    dot(X(p.bx), Y(p.by), Math.max(3, 0.4 * s), mine ? '#c2187a' : 'rgba(194,24,122,.5)');
+  }
+  // place cible
+  if (cfg.help && phase === 'approach') {
+    cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 5]);
+    cx.strokeRect(X(-S.CATA42.B / 2 - 0.4), Y(-0.4), (S.CATA42.B + 0.8) * s, (S.CATA42.L + 0.6) * s);
+    cx.setLineDash([]);
+    cx.fillStyle = '#c2187a'; cx.font = '600 ' + Math.max(12, 1.3 * s) + 'px Barlow'; cx.textAlign = 'center';
+    cx.fillText('VOTRE PLACE', X(0) + (S.CATA42.B / 4) * s, Y(-S.CATA42.L / 2)); cx.textAlign = 'left';
+  }
+  // voisins
+  for (const n of marina.neighbours) drawOther(n, 180, X, Y, s);
+  for (const n of marina.opposite) drawOther(n, 0, X, Y, s);
+
+  // sillage
+  cx.fillStyle = 'rgba(255,255,255,.55)';
+  trail.forEach((p, i) => dot(X(p.x), Y(p.y), Math.max(1, 0.12 * s * (i / trail.length)), 'rgba(255,255,255,' + (0.6 * i / trail.length) + ')'));
+
+  // amarres
+  for (const ln of boat.lines) {
+    const p = S.toWorld(boat, ln.bx, ln.by);
+    cx.strokeStyle = '#e0801b'; cx.lineWidth = Math.max(2, 0.12 * s);
+    cx.beginPath(); cx.moveTo(X(p.x), Y(p.y));
+    if (ln.name === 'pendille') { cx.lineTo(X(ln.ax), Y(ln.ay)); } else { cx.lineTo(X(ln.ax), Y(ln.ay)); }
+    cx.stroke();
+  }
+  drawCata(X, Y, s);
+  drawHud();
+}
+function dot(x, y, r, c) { cx.fillStyle = c; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.fill(); }
+
+function drawOther(n, hdg, X, Y, s) {
+  const r = n.rect, cxm = r.x + r.w / 2, cym = r.y + r.h / 2;
+  cx.save(); cx.translate(X(cxm), Y(cym)); if (hdg === 0) cx.rotate(Math.PI);
+  const w = r.w * s, h = r.h * s;
+  cx.fillStyle = '#f4f6f6'; cx.strokeStyle = '#7d8d94'; cx.lineWidth = 1.2;
+  if (n.kind === 'cata') {
+    const hw = 1.5 * s;
+    for (const sx of [-w / 2, w / 2 - hw]) { hull(sx, -h / 2, hw, h); }
+    cx.fillStyle = '#e6eaeb'; cx.fillRect(-w / 2 + hw, -h / 2 + h * 0.15, w - 2 * hw, h * 0.55); cx.strokeRect(-w / 2 + hw, -h / 2 + h * 0.15, w - 2 * hw, h * 0.55);
+  } else {
+    // monocoque, étrave vers le bas de l'écran (sud) avant rotation
+    cx.beginPath(); cx.moveTo(-w / 2, -h / 2); cx.lineTo(w / 2, -h / 2);
+    cx.quadraticCurveTo(w / 2, h * 0.25, 0, h / 2); cx.quadraticCurveTo(-w / 2, h * 0.25, -w / 2, -h / 2); cx.closePath(); cx.fill(); cx.stroke();
+    cx.fillStyle = '#dde3e5'; cx.fillRect(-w * 0.28, -h * 0.4, w * 0.56, h * 0.3);
+  }
+  dot(0, 0, Math.max(1.5, 0.15 * s), '#7d8d94');
+  cx.restore();
+}
+function hull(x, y, w, h) { // coque vue du dessus, étrave vers le bas (y+)
+  cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + w, y); cx.lineTo(x + w, y + h * 0.7);
+  cx.quadraticCurveTo(x + w, y + h, x + w / 2, y + h); cx.quadraticCurveTo(x, y + h, x, y + h * 0.7); cx.closePath(); cx.fill(); cx.stroke();
+}
+
+function drawCata(X, Y, s) {
+  const Sp = S.CATA42, L = Sp.L * s, B = Sp.B * s, hw = Sp.hullW * s;
+  cx.save(); cx.translate(X(boat.x), Y(boat.y)); cx.rotate(boat.psi);
+  // repère local : -y écran = avant
+  cx.fillStyle = '#ffffff'; cx.strokeStyle = '#0a6f70'; cx.lineWidth = 2;
+  for (const sx of [-B / 2, B / 2 - hw]) {
+    cx.beginPath(); cx.moveTo(sx, L / 2); cx.lineTo(sx + hw, L / 2); cx.lineTo(sx + hw, -L * 0.25);
+    cx.quadraticCurveTo(sx + hw, -L / 2, sx + hw / 2, -L / 2); cx.quadraticCurveTo(sx, -L / 2, sx, -L * 0.25); cx.closePath(); cx.fill(); cx.stroke();
+  }
+  // nacelle et cockpit
+  cx.fillStyle = '#eef6f6'; cx.fillRect(-B / 2 + hw, -L * 0.18, B - 2 * hw, L * 0.62); cx.strokeRect(-B / 2 + hw, -L * 0.18, B - 2 * hw, L * 0.62);
+  cx.fillStyle = '#d4e8ea'; cx.fillRect(-B / 2 + hw + 3, L * 0.18, B - 2 * hw - 6, L * 0.24);
+  // trampoline
+  cx.strokeStyle = 'rgba(10,111,112,.45)'; cx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { const yy = -L * 0.18 - i * (L * 0.27 / 6); cx.beginPath(); cx.moveTo(-B / 2 + hw, yy); cx.lineTo(B / 2 - hw, yy); cx.stroke(); }
+  // mât et bôme
+  dot(0, -L * 0.13, Math.max(2.5, 0.22 * s), '#0a3d3d');
+  cx.strokeStyle = '#0a3d3d'; cx.lineWidth = Math.max(2, 0.15 * s); cx.beginPath(); cx.moveTo(0, -L * 0.13); cx.lineTo(0, L * 0.2); cx.stroke();
+  // safrans
+  const rd = ctrl.rudder * Sp.rudderMax;
+  for (const ex of [-Sp.enginesY, Sp.enginesY]) {
+    cx.save(); cx.translate(ex * s, -Sp.rudderX * s); cx.rotate(-rd);
+    cx.strokeStyle = '#10232c'; cx.lineWidth = Math.max(2, 0.12 * s); cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(0, 0.9 * s); cx.stroke(); cx.restore();
+  }
+  // poussées
+  boat.thrust.forEach((T, i) => {
+    const ex = [-Sp.enginesY, Sp.enginesY][i] * s, ey = -Sp.enginesX * s;
+    if (boat.fouled[i]) { cx.fillStyle = '#d1392b'; cx.font = '700 ' + Math.max(12, s) + 'px Barlow'; cx.textAlign = 'center'; cx.fillText('✕', ex, ey + 0.4 * s); cx.textAlign = 'left'; return; }
+    const len = (T / Sp.Tmax) * 4.5 * s; if (Math.abs(len) < 2) return;
+    arrow(ex, ey, ex, ey - len, T > 0 ? '#2f9e5b' : '#d1392b', Math.max(3, 0.22 * s));
+  });
+  cx.restore();
+}
+function arrow(x1, y1, x2, y2, c, w) {
+  const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.max(7, w * 2.6);
+  cx.strokeStyle = c; cx.fillStyle = c; cx.lineWidth = w; cx.lineCap = 'round';
+  cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2 - Math.cos(a) * hl * 0.6, y2 - Math.sin(a) * hl * 0.6); cx.stroke();
+  cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45)); cx.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); cx.closePath(); cx.fill();
+}
+function drawHud() {
+  // rose : vent et courant, en haut à gauche sous la barre de titre
+  const x = 52, y = 128, R = 34;
+  cx.fillStyle = 'rgba(19,32,40,.85)'; cx.beginPath(); cx.roundRect(x - 44, y - 48, 220, 96, 12); cx.fill();
+  cx.strokeStyle = '#3c5562'; cx.lineWidth = 1; cx.beginPath(); cx.arc(x, y, R, 0, 7); cx.stroke();
+  cx.fillStyle = '#8fb3bf'; cx.font = '600 11px Barlow'; cx.textAlign = 'center'; cx.fillText('N', x, y - R - 3); cx.textAlign = 'left';
+  const gf = S.gustFactor(t, env.gusts), wk = Math.hypot(env.wind.x, env.wind.y) * gf / S.KN;
+  if (wk > 0.2) {
+    const a = Math.atan2(env.wind.x, env.wind.y); // direction vers laquelle il souffle
+    arrow(x - Math.sin(a) * R * 0.9, y + Math.cos(a) * R * 0.9, x + Math.sin(a) * R * 0.7, y - Math.cos(a) * R * 0.7, '#9fd8ff', 3);
+  }
+  const ck = Math.hypot(env.current.x, env.current.y) / S.KN;
+  if (ck > 0.05) {
+    const a = Math.atan2(env.current.x, env.current.y);
+    arrow(x - Math.sin(a) * R * 0.5, y + Math.cos(a) * R * 0.5, x + Math.sin(a) * R * 0.5, y - Math.cos(a) * R * 0.5, '#f0a35e', 2.5);
+  }
+  cx.fillStyle = '#e9f3f5'; cx.font = '600 15px Barlow';
+  cx.fillText('Vent ' + fmt(wk, 0) + ' nd ' + card(cfg.wD), x + 48, y - 10);
+  cx.fillStyle = gf > 1.12 ? '#ffd18a' : '#8fb3bf'; cx.font = '500 12px Barlow';
+  cx.fillText(env.gusts ? (gf > 1.12 ? 'rafale' : 'rafales possibles') : 'établi', x + 48, y + 6);
+  cx.fillStyle = '#f0c8a0'; cx.font = '600 13px Barlow';
+  cx.fillText(ck > 0.05 ? 'Courant ' + fmt(ck) + ' nd → ' + card(cfg.cD) : 'Pas de courant', x + 48, y + 26);
+}
+
+// ---------- Instruments ----------
+function updateUI() {
+  const g = S.groundVelocity(boat, env);
+  $('iSog').textContent = fmt(Math.hypot(g.x, g.y) / S.KN);
+  $('iHdg').textContent = String(Math.round(((boat.psi / S.DEG) % 360 + 360) % 360)).padStart(3, '0');
+  const F = S.forces(boat, ctrl, env, t).apparent;
+  $('iAws').textContent = fmt(F.Va / S.KN, 0);
+  const awa = Math.round(Math.atan2(F.vay, -F.vax) / S.DEG); // angle d'où vient le vent apparent
+  $('iAwa').textContent = 'nd · ' + Math.abs(awa) + '° ' + (awa === 0 ? '' : awa < 0 ? 'Td' : 'Bd');
+  const ds = S.dockState(boat, marina, env);
+  const near = ds.gap < 30 && Math.abs(ds.lateral) < 15;
+  $('iGap').textContent = near ? fmt(Math.max(0, ds.gap)) : '–';
+  $('dGap').classList.toggle('alert', near && ds.gap < 0.6);
+  $('iRud').textContent = Math.round(Math.abs(ctrl.rudder * 35)) + '° ' + (ctrl.rudder > 0.01 ? 'Td' : ctrl.rudder < -0.01 ? 'Bd' : '');
+  ['P', 'S'].forEach((k, i) => {
+    const l = ctrl.lever[i], a = Math.abs(l);
+    const rpm = a < CRAN_END ? 800 : Math.round((800 + 2400 * (a - CRAN_END) / (1 - CRAN_END)) / 50) * 50;
+    $('r' + k).textContent = boat.fouled[i] ? 'calé' : stopped ? 'coupé' : a < NEUTRAL ? 'N · 800 tr' : !gear[i] ? 'inverseur…' : (l > 0 ? 'AV ' : 'AR ') + rpm + ' tr';
+  });
+  updateButtons();
+  audioEngines();
+}
+
+// ---------- Commandes ----------
+function renderThrottles() {
+  ['P', 'S'].forEach((k, i) => {
+    const tr = $('t' + k), kn = $('k' + k), v = ctrl.lever[i], a = Math.abs(v);
+    const hgt = tr.clientHeight - 44;
+    kn.style.top = (22 + (1 - (v + 1) / 2) * hgt) + 'px';
+    kn.textContent = a < NEUTRAL ? 'N' : a < CRAN_END ? (v > 0 ? 'AV lent' : 'AR lent') : (v > 0 ? 'AV ' : 'AR ') + Math.round((a - CRAN_END) / (1 - CRAN_END) * 100) + '%';
+    kn.className = 'knob' + (boat && boat.fouled[i] ? ' dead' : a < NEUTRAL ? '' : v > 0 ? ' fwd' : ' rev');
+  });
+}
+function setThrottle(i, v) {
+  v = Math.max(-1, Math.min(1, v));
+  const a = Math.abs(v);
+  if (a < NEUTRAL) v = 0; else if (a < CRAN_END) v = Math.sign(v) * CRAN; // crans
+  if (stopped) return;
+  if (coupled) ctrl.lever = [v, v]; else ctrl.lever[i] = v;
+  renderThrottles(); audioStart();
+}
+function stepLever(i, dir) {
+  const l = ctrl.lever[i];
+  let idx = 0, best = 9;
+  LEVER_STEPS.forEach((v, j) => { const d = Math.abs(v - l); if (d < best) { best = d; idx = j; } });
+  setThrottle(i, LEVER_STEPS.at(Math.max(0, Math.min(LEVER_STEPS.length - 1, idx + dir))));
+}
+['P', 'S'].forEach((k, i) => {
+  const tr = $('t' + k);
+  // Glisser = déplacement relatif depuis la position actuelle (pas de saut au toucher).
+  // Toucher sans glisser = un cran au-dessus ou en dessous de la poignée.
+  let drag = null;
+  tr.addEventListener('pointerdown', e => {
+    tr.setPointerCapture(e.pointerId); e.preventDefault(); audioStart();
+    drag = { y: e.clientY, l: ctrl.lever[i], moved: false };
+  });
+  tr.addEventListener('pointermove', e => {
+    if (!drag || !tr.hasPointerCapture(e.pointerId)) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 8) return;
+    drag.moved = true;
+    setThrottle(i, drag.l - dy / (tr.clientHeight - 44));
+  });
+  const end = e => {
+    if (!drag) return;
+    if (!drag.moved) {
+      const k = $('k' + ['P', 'S'][i]).getBoundingClientRect();
+      if (e.clientY < k.top) stepLever(i, 1); else if (e.clientY > k.bottom) stepLever(i, -1);
+    }
+    drag = null;
+  };
+  tr.addEventListener('pointerup', end);
+  tr.addEventListener('pointercancel', () => drag = null);
+});
+$('btnCouple').onclick = () => { coupled = !coupled; $('btnCouple').setAttribute('aria-pressed', coupled); if (coupled) setThrottle(0, ctrl.lever[0]); };
+
+const wheel = $('wheel'); let wheelStart = null;
+function setRudder(v) {
+  ctrl.rudder = Math.max(-1, Math.min(1, v));
+  $('wheelG').setAttribute('transform', 'rotate(' + (ctrl.rudder * 540) + ')'); // 1,5 tour de butée à butée
+}
+wheel.addEventListener('pointerdown', e => {
+  wheel.setPointerCapture(e.pointerId);
+  const r = wheel.getBoundingClientRect();
+  wheelStart = { a: Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)), v: ctrl.rudder, acc: 0 };
+});
+wheel.addEventListener('pointermove', e => {
+  if (!wheelStart || !wheel.hasPointerCapture(e.pointerId)) return;
+  const r = wheel.getBoundingClientRect();
+  const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+  let d = a - wheelStart.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+  wheelStart.acc += d; wheelStart.a = a;
+  setRudder(wheelStart.v + wheelStart.acc / (3 * Math.PI));
+});
+wheel.addEventListener('pointerup', () => wheelStart = null);
+$('btnCenter').onclick = () => setRudder(0);
+
+const keys = {};
+addEventListener('keydown', e => {
+  if (!$('brief').hidden || !$('debrief').hidden) return;
+  const k = e.key.toLowerCase();
+  if (k === 'q') stepLever(0, 1);
+  else if (k === 'a') stepLever(0, -1);
+  else if (k === 'e') stepLever(1, 1);
+  else if (k === 'd') stepLever(1, -1);
+  else if (k === 'arrowright') setRudder(ctrl.rudder + 0.1);
+  else if (k === 'arrowleft') setRudder(ctrl.rudder - 0.1);
+  else if (k === ' ') { ctrl.lever = [0, 0]; renderThrottles(); }
+  else return;
+  e.preventDefault();
+});
+
+function setView(v) { view = v; $('vMap').setAttribute('aria-pressed', v === 'map'); $('vBoat').setAttribute('aria-pressed', v === 'boat'); }
+$('vMap').onclick = () => setView('map'); $('vBoat').onclick = () => setView('boat');
+$('btnPause').onclick = () => { if (!boat || !$('brief').hidden) return; paused = !paused; $('btnPause').textContent = paused ? 'Reprendre' : 'Pause'; audioEngines(); };
+$('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent = 'Son : ' + (audio.on ? 'oui' : 'non'); if (audio.on) audioStart(); audioEngines(); };
+
+// ---------- Briefing ----------
+const SCN = () => SCENARIOS.find(s => s.id === cfg.id) || { name: 'Conditions libres' };
+function renderBrief() {
+  const list = $('scnList'); list.innerHTML = '';
+  for (const sc of SCENARIOS) {
+    const b = document.createElement('button'); b.setAttribute('aria-pressed', cfg.id === sc.id);
+    b.textContent = sc.name; const sm = document.createElement('small'); sm.textContent = sc.note; b.append(sm);
+    b.onclick = () => { cfg = { ...cfg, ...sc }; renderBrief(); };
+    list.append(b);
+  }
+  $('wS').value = cfg.wS; $('wD').value = cfg.wD; $('cS').value = cfg.cS; $('cD').value = cfg.cD;
+  $('wSo').textContent = cfg.wS + ' nd'; $('wDo').textContent = card(cfg.wD) + ' · ' + cfg.wD + '°';
+  $('cSo').textContent = fmt(+cfg.cS) + ' nd'; $('cDo').textContent = card(cfg.cD) + ' · ' + cfg.cD + '°';
+  $('tGust').setAttribute('aria-pressed', !!cfg.gust); $('tLoad').setAttribute('aria-pressed', !!cfg.loaded); $('tHelp').setAttribute('aria-pressed', !!cfg.help);
+}
+for (const id of ['wS', 'wD', 'cS', 'cD']) $(id).addEventListener('input', e => { cfg[id] = +e.target.value; cfg.id = 'libre'; renderBrief(); });
+$('tGust').onclick = () => { cfg.gust = !cfg.gust; renderBrief(); };
+$('tLoad').onclick = () => { cfg.loaded = !cfg.loaded; renderBrief(); };
+$('tHelp').onclick = () => { cfg.help = !cfg.help; renderBrief(); };
+function start() {
+  try { localStorage.setItem('manasail.cfg', JSON.stringify(cfg)); } catch (e) {}
+  $('scnName').textContent = 'Amarrage à la pendille · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
+  newRun(); setRudder(0); renderThrottles();
+  $('brief').hidden = true; $('debrief').hidden = true; paused = false; $('btnPause').textContent = 'Pause';
+  audioStart(); audioEngines();
+}
+$('btnGo').onclick = start;
+$('btnRetry').onclick = start;
+$('btnConditions').onclick = () => { $('debrief').hidden = true; $('brief').hidden = false; renderBrief(); };
+
+renderBrief(); resize(); newRun(); renderThrottles(); setRudder(0);
+addEventListener('resize', renderThrottles);
+// point d'accès pour les tests automatiques
+window.__manasail = { place(x, y, h) { Object.assign(boat, { x, y, psi: h * S.DEG, u: 0, v: 0, r: 0 }); }, state: () => ({ phase, score, events, stopped: !!stopped }) };
+requestAnimationFrame(loop);
+}
