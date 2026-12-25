@@ -27,6 +27,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pill.big b{font-size:30px}
 .top a,.top button{background:#0f1c22d9;color:#fff;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 14px;min-height:44px;font-weight:600}
 .sp{flex:1}
+.top [hidden]{display:none}
 .msg{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#0f1c22e6;border-radius:12px;padding:8px 16px;font-weight:600;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90%}
 .msg.on{opacity:1}.msg.bad{background:#a4261ce6}.msg.good{background:#1f7a46e6}
 .ctl{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
@@ -83,8 +84,8 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{padd
 </div>
 <div class="ov" id="brief">
   <div class="card">
-    <h2>Régate ILCA devant Nieuport <span class="free">gratuit</span></h2>
-    <p>Dériveur solitaire, 8 concurrents, vent de sud-ouest qui oscille. Parcours au vent, sous le vent, en deux tours.</p>
+    <h2 id="rTitle">Régate ILCA devant Nieuport <span class="free">gratuit</span></h2>
+    <p id="rSub">Dériveur solitaire, 8 concurrents, vent de sud-ouest qui oscille. Parcours au vent, sous le vent, en deux tours.</p>
     <ol>
       <li><b>Départ :</b> compte à rebours d'une minute. Coupez la ligne entre le bateau comité (pavillon orange) et la bouée de départ après le signal. Trop tôt : rappel, il faut revenir derrière la ligne.</li>
       <li><b>Bouée 1, au vent :</b> remontez en tirant des bords, laissez-la à bâbord (à votre gauche).</li>
@@ -117,14 +118,25 @@ const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 const norm = a => ((a % 360) + 540) % 360 - 180;
 // ---------- plan d'eau : x vers l'est, y vers le nord, mètres ----------
 // Plage de Nieuport orientée ~SO-NE ; le large au nord-ouest. Vent moyen du sud-ouest (225°).
-const WIND0 = 225, LEG = 320;
+// ---------- classes : dériveur type ILCA, catamaran de sport type Nacra 500, char à voile type C1 ----------
+const CLS = (() => { const c = new URLSearchParams(location.search).get('classe'); return ['ilca', 'nacra', 'char'].includes(c) ? c : 'ilca'; })();
+const lerpP = (pts, a) => { for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) { const [a0, v0] = pts[i - 1], [a1, v1] = pts[i]; return v0 + (v1 - v0) * (a - a0) / (a1 - a0); } return pts[pts.length - 1][1]; };
+const C = {
+  ilca: { id: 'regate-ilca', laps: 2, leg: 320, upTWA: 44, dnTWA: 148, tackTWA: 42, irons: 32, title: 'Régate ILCA devant Nieuport', sub: 'Dériveur solitaire, 8 concurrents, vent de sud-ouest qui oscille. Parcours au vent, sous le vent, en deux tours.', free: true, place: 'Nieuport · estacades',
+    polar: null, boom: a => Math.max(6, Math.min(85, (a - 25) * 0.62)) },
+  nacra: { id: 'regate-nacra', laps: 3, leg: 450, upTWA: 45, dnTWA: 140, tackTWA: 45, irons: 35, title: 'Régate en catamaran de sport type Nacra 500', sub: 'Catamaran de sport, 8 concurrents. Très rapide au travers et au portant, mais il s\u2019arrête net s\u2019il reste bout au vent : virez franchement. Parcours au vent, sous le vent, en trois tours.', free: false, place: 'Nieuport · estacades',
+    polar: (a, tws) => { if (a < 35) return 0; return lerpP([[35, 0], [45, 8.2], [70, 11.5], [100, 14], [130, 13.5], [150, 11], [180, 7.5]], a) * Math.min(1.3, Math.pow(tws / 12, 0.6)); }, boom: a => Math.max(4, Math.min(70, (a - 28) * 0.5)) },
+  char: { id: 'regate-char', laps: 2, leg: 900, upTWA: 48, dnTWA: 132, tackTWA: 48, irons: 25, title: 'Régate de char à voile type C1 sur la plage de La Panne', sub: 'Char à voile sur le sable à marée basse, 8 concurrents. Le vent apparent vous fait aller bien plus vite que le vent ; vent arrière, le char ralentit : empannez. Deux tours.', free: false, place: 'La Panne · digue et dunes', land: true,
+    polar: (a, tws) => { if (a < 25) return 0; return Math.min(55, tws * lerpP([[25, 0], [40, 1.7], [70, 2.4], [100, 2.6], [130, 1.9], [150, 1.3], [180, 0.6]], a)); }, boom: a => Math.max(4, Math.min(60, (a - 15) * 0.32)) },
+}[CLS];
+const WIND0 = 225, LEG = C.leg;
 const ax = { x: Math.sin(WIND0 * D), y: Math.cos(WIND0 * D) }; // vers d'où vient le vent
 const perp = { x: ax.y, y: -ax.x };
 const ORG = { x: 0, y: 0 };
 const P = (along, side) => ({ x: ORG.x + ax.x * along + perp.x * side, y: ORG.y + ax.y * along + perp.y * side });
 const COMM = P(0, 70), PIN = P(0, -70), M1 = P(LEG, 0), M2 = P(-60, 0);
 const START_LINE = [PIN, COMM];
-const SEQ = [{ k: 'start', n: 'Départ' }, { k: 'M1', n: 'Bouée 1' }, { k: 'M2', n: 'Bouée 2' }, { k: 'M1', n: 'Bouée 1' }, { k: 'M2', n: 'Bouée 2' }, { k: 'finish', n: 'Arrivée' }];
+const SEQ = [{ k: 'start', n: 'Départ' }, ...Array.from({ length: C.laps }, () => [{ k: 'M1', n: 'Bouée 1' }, { k: 'M2', n: 'Bouée 2' }]).flat(), { k: 'finish', n: 'Arrivée' }];
 const MARK = { M1, M2 };
 // plage : droite passant à 1,1 km au sud-est du départ
 const beach = { p: { x: 900, y: -1150 }, d: { x: Math.sin(50 * D), y: Math.cos(50 * D) } };
@@ -137,12 +149,13 @@ function windAt(x, y, time) {
 }
 // ---------- dériveur type ILCA ----------
 function polar(twa, tws) {
+  if (C.polar) return C.polar(Math.abs(twa), tws);
   const a = Math.abs(twa), f = Math.min(1.25, Math.pow(tws / 12, 0.55));
   let v;
   if (a < 32) v = 0; else if (a < 42) v = 4.7 * (a - 32) / 10; else if (a < 90) v = 4.7 + (a - 42) / 48 * 1.3; else if (a < 140) v = 6 + (a - 90) / 50 * (tws > 14 ? 1.6 : 0.5); else v = (tws > 14 ? 7.6 : 6.5) - (a - 140) / 40 * (tws > 14 ? 2.4 : 1.6);
   return v * f;
 }
-function optBoom(twa) { const a = Math.abs(twa); return Math.max(6, Math.min(85, (a - 25) * 0.62)); }
+function optBoom(twa) { return C.boom(Math.abs(twa)); }
 function makeBoat(id, name, side, skill, me) {
   const p = P(-90 - Math.random() * 30, side);
   return { id, name, me, x: p.x, y: p.y, hdg: WIND0 + 180 + (side > 0 ? -40 : 40), v: 1.5, boom: 30, leg: 0, rud: 0, skill, ocs: false, done: false, ft: 0, tackT: 0, plan: 0, pen: 0, track: [] };
@@ -176,7 +189,7 @@ function stepBoat(b, dt) {
   b.eff = eff;
   target *= eff * (b.me ? 1 : b.skill);
   if (b.pen > 0) { b.pen -= dt; target *= 0.4; }
-  const k = target > b.v ? 0.35 : (Math.abs(twa) < 32 ? 0.45 : 0.25);
+  const k = target > b.v ? (C.land ? 0.5 : 0.35) : (Math.abs(twa) < C.irons ? (C.land ? 0.18 : CLS === 'nacra' ? 0.6 : 0.45) : 0.25);
   b.v += (target - b.v) * Math.min(1, k * dt);
   b.v = Math.max(0, b.v);
   // barre : vitesse de rotation liée à la vitesse
@@ -196,8 +209,8 @@ function stepBoat(b, dt) {
 function tack(b) {
   const w = windAt(b.x, b.y, t), twa = norm(w.dir - b.hdg);
   if (b.tackTo !== undefined) return;
-  if (Math.abs(twa) < 100) { b.tackTo = (w.dir + (twa > 0 ? 42 : -42) + 360) % 360; b.tackKind = 'virement'; }
-  else { b.tackTo = (w.dir + 180 + (twa > 0 ? 35 : -35) + 360) % 360; b.tackKind = 'empannage'; }
+  if (Math.abs(twa) < 100) { b.tackTo = (w.dir + (twa > 0 ? C.tackTWA : -C.tackTWA) + 360) % 360; b.tackKind = 'virement'; }
+  else { b.tackTo = (w.dir + 180 + (twa > 0 ? 180 - C.dnTWA : C.dnTWA - 180) + 360) % 360; b.tackKind = 'empannage'; }
   // on vire par le vent debout au près, par le vent arrière au portant
   const dNear = norm(b.tackTo - b.hdg);
   b.tackDir = Math.abs(twa) < 100 ? -Math.sign(twa) : Math.sign(twa);
@@ -223,7 +236,7 @@ function ai(b, dt) {
   }
   const tg = nextTarget(b), dir = brg(b, tg), rel = norm(dir - w.dir), dist = Math.hypot(tg.x - b.x, tg.y - b.y);
   let want;
-  const upTWA = 44 + (1 - b.skill) * 20, dnTWA = 148;
+  const upTWA = C.upTWA + (1 - b.skill) * 20, dnTWA = C.dnTWA;
   if (Math.abs(rel) < upTWA) { // au près : rester sur le bord, virer à la lay-line ou sur refus
     const cur = norm(w.dir - b.hdg) > 0 ? 1 : -1; // vent par tribord(+) ou bâbord(-)
     want = w.dir - cur * upTWA;
@@ -301,7 +314,7 @@ function sim(dt) {
       if (d < 5 && d > 0 && !a.remote && !c.remote) { const push = (5 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; c.x += dx / d * push; c.y += dy / d * push; if (a.me || c.me) { a.v *= 0.9; c.v *= 0.9; } }
   }
   // la plage
-  for (const b of boats) { if (b.remote) continue; const q = sub(b, beach.p), side = q.x * beach.d.y - q.y * beach.d.x; if (side > -15) { b.v *= 0.9; b.x -= beach.d.y * 2; b.y += beach.d.x * 2; if (b.me) msg('Attention, la plage ! Repartez vers le large', 'bad'); } }
+  for (const b of boats) { if (b.remote) continue; const q = sub(b, beach.p), side = q.x * beach.d.y - q.y * beach.d.x; if (side > -15) { b.v *= 0.9; b.x -= beach.d.y * 2; b.y += beach.d.x * 2; if (b.me) msg(C.land ? 'Attention, les dunes ! Revenez sur le sable mouillé' : 'Attention, la plage ! Repartez vers le large', 'bad'); } }
   if (phase === 'race' && !me.done && !lastWarn && boats.filter(b => !b.me).every(b => b.done)) { lastWarn = true; msg('Tous vos concurrents sont arrivés : terminez votre parcours'); }
 }
 function finish() {
@@ -310,7 +323,7 @@ function finish() {
   const rest = boats.filter(b => !b.done).sort((a, b) => rankScore(b) - rankScore(a));
   const order = [...finished, ...rest], pos = order.indexOf(me) + 1;
   const score = Math.max(10, 100 - (pos - 1) * 12), stars = pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 6 ? 1 : 0;
-  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['regate-ilca'] || {}; if (!o.best || score > o.best) p['regate-ilca'] = { best: score, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[C.id] || {}; if (!o.best || score > o.best) p[C.id] = { best: score, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
   $('eTitle').textContent = pos === 1 ? 'Victoire, Capt\u2019n !' : pos <= 3 ? pos + 'e, sur le podium' : pos + 'e sur ' + boats.length;
   const mt = me.ft - (me.startT || 0);
   if (!me.done) $('eSub').textContent = 'Course non terminée · ' + score + ' points'; else $('eSub').textContent = 'Temps de course : ' + Math.floor(mt / 60) + ' min ' + String(Math.round(mt % 60)).padStart(2, '0') + ' s · ' + score + ' points · vent ' + TWS + ' nd';
@@ -333,25 +346,26 @@ function draw() {
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cam = me || { x: 0, y: 0 };
   const S = (p) => [W / 2 + (p.x - cam.x) * zoom, H * 0.56 - (p.y - cam.y) * zoom];
-  cx.fillStyle = '#5d97a0'; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = C.land ? '#dcc896' : '#5d97a0'; cx.fillRect(0, 0, W, H);
+  if (C.land) { cx.strokeStyle = 'rgba(140,115,70,.25)'; cx.lineWidth = 2; for (let i = -12; i <= 12; i++) { const a0 = { x: cam.x - 600, y: cam.y + i * 60 + ((cam.x / 3) % 60) }, a1 = { x: cam.x + 600, y: cam.y + i * 60 - 80 }; cx.beginPath(); cx.moveTo(...S(a0)); cx.lineTo(...S(a1)); cx.stroke(); } }
   // risées : zones plus sombres où le vent est plus fort
   for (let gx = -5; gx <= 5; gx++) for (let gy = -4; gy <= 4; gy++) {
     const px = Math.round(cam.x / 160) * 160 + gx * 160, py = Math.round(cam.y / 160) * 160 + gy * 160, w = windAt(px, py, t);
     const k = (w.spd / TWS - 1) * 1.6; if (k > 0.03) { const [sx, sy] = S({ x: px, y: py }), r = 95 * zoom, g = cx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, 'rgba(25,70,85,' + Math.min(0.22, k) + ')'); g.addColorStop(1, 'rgba(25,70,85,0)'); cx.fillStyle = g; cx.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
   }
-  // vaguelettes
-  cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 1.2;
+  // vaguelettes (ou traces de sable)
+  cx.strokeStyle = C.land ? 'rgba(120,95,55,.2)' : 'rgba(255,255,255,.18)'; cx.lineWidth = 1.2;
   const wdc = windAt(cam.x, cam.y, t).dir;
   for (let i = 0; i < 70; i++) { const px = cam.x + ((i * 97 + Math.floor(t * 3) * 13) % 900) - 450, py = cam.y + ((i * 61) % 700) - 350; const [sx, sy] = S({ x: px, y: py }); const a = (wdc + 90) * D; cx.beginPath(); cx.moveTo(sx - Math.sin(a) * 6, sy + Math.cos(a) * 6); cx.lineTo(sx + Math.sin(a) * 6, sy - Math.cos(a) * 6); cx.stroke(); }
   // plage et estacades
   const b0 = { x: beach.p.x - beach.d.x * 4000, y: beach.p.y - beach.d.y * 4000 }, b1 = { x: beach.p.x + beach.d.x * 4000, y: beach.p.y + beach.d.y * 4000 };
   const n = { x: beach.d.y, y: -beach.d.x };
   const poly = [b0, b1, { x: b1.x + n.x * 3000, y: b1.y + n.y * 3000 }, { x: b0.x + n.x * 3000, y: b0.y + n.y * 3000 }].map(S);
-  cx.fillStyle = '#e4d3a8'; cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(...p) : cx.moveTo(...p)); cx.fill();
+  cx.fillStyle = C.land ? '#a8a065' : '#e4d3a8'; cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(...p) : cx.moveTo(...p)); cx.fill();
   const pierA = { x: beach.p.x - beach.d.x * 1500, y: beach.p.y - beach.d.y * 1500 };
-  for (const off of [0, 70]) { const a = { x: pierA.x + beach.d.x * off, y: pierA.y + beach.d.y * off }, c = { x: a.x - n.x * 380, y: a.y - n.y * 380 }; cx.strokeStyle = '#6b5a44'; cx.lineWidth = 5 * zoom / 1.6; cx.beginPath(); cx.moveTo(...S(a)); cx.lineTo(...S(c)); cx.stroke(); }
+  if (!C.land) for (const off of [0, 70]) { const a = { x: pierA.x + beach.d.x * off, y: pierA.y + beach.d.y * off }, c = { x: a.x - n.x * 380, y: a.y - n.y * 380 }; cx.strokeStyle = '#6b5a44'; cx.lineWidth = 5 * zoom / 1.6; cx.beginPath(); cx.moveTo(...S(a)); cx.lineTo(...S(c)); cx.stroke(); }
   const lbl = S({ x: pierA.x + beach.d.x * 35 + n.x * 60, y: pierA.y + beach.d.y * 35 + n.y * 60 });
-  cx.fillStyle = '#5b4a35'; cx.font = '600 13px Barlow'; cx.textAlign = 'center'; cx.fillText('Nieuport · estacades', lbl[0], lbl[1]);
+  cx.fillStyle = '#5b4a35'; cx.font = '600 13px Barlow'; cx.textAlign = 'center'; cx.fillText(C.place, lbl[0], lbl[1]);
   // lay-lines vers la prochaine marque au vent
   const s = SEQ[me.leg];
   if (laylines && s && s.k === 'M1') {
@@ -386,7 +400,9 @@ function drawBoat(b, S) {
   const [x, y] = S(b), z = zoom;
   cx.save(); cx.translate(x, y); cx.rotate(b.hdg * D);
   cx.fillStyle = b.me ? '#ffffff' : '#eef2f3'; cx.strokeStyle = b.me ? '#c2187a' : '#40525a'; cx.lineWidth = b.me ? 2 : 1;
-  cx.beginPath(); cx.moveTo(0, -4.2 * z); cx.bezierCurveTo(1.6 * z, -2 * z, 1.5 * z, 1.5 * z, 1.1 * z, 2.1 * z); cx.lineTo(-1.1 * z, 2.1 * z); cx.bezierCurveTo(-1.5 * z, 1.5 * z, -1.6 * z, -2 * z, 0, -4.2 * z); cx.fill(); cx.stroke();
+  if (CLS === 'nacra') { for (const sx of [-1.4, 1.4]) { cx.beginPath(); cx.ellipse(sx * z, 0, 0.45 * z, 2.6 * z, 0, 0, 7); cx.fill(); cx.stroke(); } cx.beginPath(); cx.moveTo(-1.4 * z, 0.4 * z); cx.lineTo(1.4 * z, 0.4 * z); cx.moveTo(-1.4 * z, -1.2 * z); cx.lineTo(1.4 * z, -1.2 * z); cx.stroke(); }
+  else if (CLS === 'char') { cx.beginPath(); cx.moveTo(0, -3 * z); cx.lineTo(0, 1.6 * z); cx.moveTo(-1.6 * z, 1.2 * z); cx.lineTo(1.6 * z, 1.2 * z); cx.stroke(); cx.fillStyle = '#222'; for (const [wx, wy] of [[0, -3], [-1.6, 1.2], [1.6, 1.2]]) { cx.beginPath(); cx.arc(wx * z, wy * z, 0.45 * z, 0, 7); cx.fill(); } }
+  else { cx.beginPath(); cx.moveTo(0, -4.2 * z); cx.bezierCurveTo(1.6 * z, -2 * z, 1.5 * z, 1.5 * z, 1.1 * z, 2.1 * z); cx.lineTo(-1.1 * z, 2.1 * z); cx.bezierCurveTo(-1.5 * z, 1.5 * z, -1.6 * z, -2 * z, 0, -4.2 * z); cx.fill(); cx.stroke(); }
   // voile : bôme du côté sous le vent
   const side = (b.twa || 0) > 0 ? -1 : 1, ang = (b.boom || 20) * side * D;
   cx.strokeStyle = b.me ? '#c2187a' : '#fff'; cx.lineWidth = 2.2;
@@ -429,7 +445,7 @@ function sendPos() { if (!chan) return; chan.send({ type: 'broadcast', event: 'p
 function remote(id) { let b = boats.find(x => x.rid === id); if (!b) { b = makeBoat(100 + boats.length, '…', 0, 1, false); b.remote = true; b.rid = id; boats.push(b); } return b; }
 function joinRoom() {
   try { sb = sb || supabase.createClient('https://vpsbykisjmbnemqzttuq.supabase.co', 'sb_publishable_KSStuUXxAuKntqSLkxaQOQ_5JAVf-qD'); } catch (e) { msg('Connexion au serveur impossible : régate contre l\u2019ordinateur seulement', 'bad'); return; }
-  chan = sb.channel('manasail-regate-' + room, { config: { broadcast: { self: false }, presence: { key: myId } } });
+  chan = sb.channel('manasail-regate-' + CLS + '-' + room, { config: { broadcast: { self: false }, presence: { key: myId } } });
   chan.on('broadcast', { event: 'pos' }, ({ payload: p }) => { if (p.id === myId) return; const b = remote(p.id); Object.assign(b, { name: p.name, x: p.x, y: p.y, hdg: p.hdg, boom: p.boom, twa: p.twa, leg: p.leg, done: p.done, ft: p.ft, startT: p.startT, ocs: p.ocs }); const lt = b.track[b.track.length - 1]; if (!lt || Math.hypot(lt.x - b.x, lt.y - b.y) > 8) { b.track.push({ x: b.x, y: b.y }); if (b.track.length > 120) b.track.shift(); } });
   chan.on('broadcast', { event: 'start' }, ({ payload: p }) => startAt(p));
   chan.on('presence', { event: 'sync' }, () => {
@@ -450,6 +466,9 @@ function go() {
   if (online) { lobby = true; joinRoom(); $('brief').hidden = true; $('end').hidden = true; paused = false; $('bFast').hidden = true; $('bPause').hidden = true; return; } $('brief').hidden = true; $('end').hidden = true; paused = false; $('bPause').textContent = 'Pause'; horn(1); msg('Une minute avant le départ : placez-vous derrière la ligne'); }
 $('bGo').onclick = go; $('bAgain').onclick = go;
 $('bConf').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
+$('rTitle').innerHTML = C.title + (C.free ? ' <span class="free">gratuit</span>' : ' <span class="free" style="background:#fbe3ef;color:#8a1456">Capt\u2019n</span>'); $('rSub').textContent = C.sub; document.title = 'ManaSail · ' + C.title;
+if (C.land) { for (const el of document.querySelectorAll('.card li')) el.innerHTML = el.innerHTML.replace('Bouée 1, au vent', 'Cône 1, au vent').replace('Bouée 2, sous le vent', 'Cône 2, sous le vent'); }
+if (C.laps === 3) { const li = document.querySelectorAll('#brief ol li')[3]; if (li) li.innerHTML = 'Encore deux fois la bouée 1 puis la bouée 2 (trois tours), et <b>arrivée</b> en recoupant la ligne de départ.'; }
 setup(); requestAnimationFrame(loop);
 window.__regate = { get me() { return me; }, get boats() { return boats; }, get phase() { return phase; }, setT(v) { t = v; }, set fast(v) { fast = v; }, SEQ, M1, M2, PIN, COMM, finish };
 }

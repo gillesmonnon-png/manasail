@@ -101,6 +101,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 <script src="sim.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="saves.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
@@ -150,7 +152,7 @@ function once(k, cd, fn) { if ((st.cool[k] ?? -1e9) + cd <= st.t) { st.cool[k] =
 function vlog(t, c) { const d = document.createElement('div'); d.className = c; d.textContent = t; $('vlog').prepend(d); }
 function speak(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-BE'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 function reply(t, delay = 1500) { setTimeout(() => { vlog(t, 'them'); speak(t); }, delay); }
-function save() { if (!started || !st || st.done) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...st, x: b.x, y: b.y, psi: b.psi })); } catch (e) {} }
+function save() { if (!started || !st || st.done) return; try { window.MSave ? MSave.push(SAVE, { ...st, x: b.x, y: b.y, psi: b.psi }) : localStorage.setItem(SAVE, JSON.stringify({ ...st, x: b.x, y: b.y, psi: b.psi })); } catch (e) {} }
 // ---------- feux du pont et de l'écluse ----------
 // pont : vert 30 s après la demande sur le 14 ; écluse : porte amont ouverte puis bassinée puis porte aval
 function signals() {
@@ -229,7 +231,7 @@ function dialog(title, txt, opts) {
 function finish() {
   st.done = true; paused = true;
   const s2 = st.score, stars = s2 >= 90 ? 3 : s2 >= 70 ? 2 : s2 >= 50 ? 1 : 0;
-  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || s2 > o.best) p[EXID] = { best: s2, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); localStorage.removeItem(SAVE); } catch (e) {}
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || s2 > o.best) p[EXID] = { best: s2, stars, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); window.MSave ? MSave.drop(SAVE) : localStorage.removeItem(SAVE); } catch (e) {}
   $('eTitle').textContent = stars >= 2 ? 'Amarré à Blankenberge, belle traversée' : 'Amarré à Blankenberge';
   $('eSub').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' · ' + s2 + ' points · ' + Math.round(st.t / 60) + ' min de navigation';
   $('eEv').innerHTML = (st.ev.length ? st.ev : [{ txt: 'Sans faute', pts: 0 }]).map(e => '<li><span>' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
@@ -339,7 +341,7 @@ $('ptt').onclick = callOnCh;
 $('zIn').onclick = () => { zoom = Math.min(6, zoom * 1.5); }; $('zOut').onclick = () => { zoom = Math.max(0.02, zoom / 1.5); };
 addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === 'ArrowUp') $('gas').value = Math.min(100, +$('gas').value + 10); if (e.key === 'ArrowDown') $('gas').value = Math.max(-100, +$('gas').value - 10); if (e.key === ' ') { e.preventDefault(); $('gas').value = 0; } });
 addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
-$('bQuit').onclick = () => { save(); location.href = 'index.html'; };
+$('bQuit').onclick = () => { save(); (window.MSave ? MSave.flush() : Promise.resolve()).then(() => { location.href = 'index.html'; }); };
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 ctrl = { throttle: SPEC.engines.map(() => 0), rudder: 0 };
 function begin(sv) {
@@ -349,10 +351,12 @@ function begin(sv) {
   msg(sv ? 'Reprise : ' + (STEPS[st.step] || '').split('.')[0] : 'Moteur en marche, au bassin Mercator');
 }
 $('bBoat').textContent = 'Au moteur, à bord de votre ' + NAMES[BK] + '. Vent de sud-ouest 12 nœuds, courant de flot vers le nord-est.';
-const sv = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } })();
-if (sv && !sv.done) { $('bGo').textContent = 'Reprendre'; $('bNew').hidden = false; }
+let sv = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } })();
+const showResume = () => { if (sv && !sv.done) { $('bGo').textContent = 'Reprendre'; $('bNew').hidden = false; } };
+showResume();
+if (window.MSave) MSave.pull(SAVE).then(r => { if (r && !r.done && (!sv || (r.savedAt || 0) > (sv.savedAt || 0)) && $('brief').hidden === false) { sv = r; showResume(); } });
 $('bGo').onclick = () => begin(sv && !sv.done ? sv : null);
-$('bNew').onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
+$('bNew').onclick = () => { try { window.MSave ? MSave.drop(SAVE) : localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
 $('bAgain').onclick = () => { $('end').hidden = true; begin(null); };
 st = fresh(); b = S.makeBoat(SPEC, { x: st.x, y: st.y, headingDeg: 0 }); requestAnimationFrame(loop);
 window.__os = { get st() { return st; }, get b() { return b; }, step, act, setCh(v) { ch = v; }, CALLS, blPt, VISIT, along, off, BK_D, save, LOCK, W2 };

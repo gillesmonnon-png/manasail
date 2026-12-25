@@ -74,6 +74,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
     <b>Chapitres</b>
     <button class="tc on" data-ch="be">Brevets belges <em>gratuit</em></button>
     <button class="tc" data-ch="fr">Permis français <em>gratuit</em></button>
+    <button class="tc" data-ch="vhf">VHF : certificats et licence <em>gratuit</em></button>
     <button class="tc" data-ch="blanc">Examens blancs <em id="tocB">à faire</em></button>
     <a class="tc" href="autorites.html" style="text-decoration:none;color:var(--ink)">Balisage, règles de barre <em>▶</em></a>
     <a class="tc" href="feux.html" style="text-decoration:none;color:var(--ink)">Feux et signaux sonores <em>▶</em></a>
@@ -99,6 +100,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
         <article class="card"><span class="k">Ce qui tombe au côtier</span><h3>Matières</h3><ul><li>Balisage IALA A, feux et marques, signaux sonores.</li><li>Règles de barre et de route.</li><li>Matériel de sécurité, VHF, météo, marée.</li></ul></article>
       </div>
       <p class="src">Sources : <a href="https://www.mer.gouv.fr/le-permis-plaisance-permis-de-conduire-les-bateaux-de-plaisance-moteur" target="_blank" rel="noopener">ministère de la Mer</a> · <a href="https://www.ecologie.gouv.fr/presse/permis-plaisance-modernisation-lepreuve-theorique-renforcer-securite-mer" target="_blank" rel="noopener">modernisation de l'épreuve théorique</a>.</p>
+    </section>
+    <section id="ch-vhf" hidden>
+      <div class="hero"><h2>VHF : certificats et licence</h2><p>Deux choses distinctes : la <b>licence</b> de la station (le poste à bord) et le <b>certificat d'opérateur</b> (la personne qui s'en sert).</p></div>
+      <div class="cards">
+        <article class="card"><span class="k">Belgique · IBPT</span><h3>Les certificats</h3><ul><li><b>Certificat VHF</b> (restreint de radiotéléphoniste) : plaisance et eaux intérieures, VHF fixe ou portable <b>sans ASN</b>.</li><li><b>SRC</b> (Short Range Certificate) : plaisance en mer, avec la <b>VHF ASN</b> (DSC).</li><li>LRC, ROC, GOC : longue portée et navigation professionnelle.</li><li>Examens VHF et SRC sur ordinateur à l'IBPT ; formations SRC dans des centres agréés.</li></ul></article>
+        <article class="card"><span class="k">Belgique · IBPT</span><h3>La licence de la station</h3><p>Avoir un équipement radio à bord demande une licence, à garder à bord ; elle peut être présentée sur smartphone ou imprimée. Seule une personne titulaire du bon certificat peut utiliser la station.</p></article>
+        <article class="card"><span class="k">France · ANFR</span><h3>Le CRR et le permis</h3><ul><li>Eaux françaises : une VHF portative de 6 W au plus <b>sans ASN</b> ne demande aucune qualification.</li><li>Eaux françaises, VHF fixe ou portable ASN : le <b>permis plaisance</b> suffit, sinon le CRR.</li><li>Hors des eaux territoriales françaises : <b>CRR obligatoire</b>.</li><li>L'ASN est interdite dans les eaux intérieures françaises.</li></ul></article>
+        <article class="card"><span class="k">France · division 240</span><h3>Quelle VHF à bord ?</h3><ul><li>Semi-hauturier (6 à 60 milles d'un abri) : <b>VHF fixe</b> obligatoire.</li><li>Hauturier (au-delà de 60 milles) : VHF fixe et VHF portative étanche, plus une balise EPIRB.</li><li>Licence ANFR pour toute VHF ; une VHF ASN doit être programmée avec le MMSI du navire et reliée au GPS.</li></ul></article>
+        <article class="card"><span class="k">S'entraîner</span><h3>Simulateurs ManaSail</h3><ul><li><a href="amarrage.html?mode=vhf">Appel à la capitainerie</a> (procédure et collationnement).</li><li><a href="vhf/">Simulateur VHF-ASN de classe</a> : détresse, accusé de réception, relais, appel individuel.</li></ul></article>
+      </div>
+      <p class="src">Sources : <a href="https://bipt.be/consumers/maritime" target="_blank" rel="noopener">IBPT, maritime</a> · <a href="https://www.anfr.fr/fileadmin/mediatheque/documents/radiomaritime/Brochure-radiomaritime.pdf" target="_blank" rel="noopener">ANFR, brochure radiomaritime</a> · <a href="https://www.anfr.fr/fileadmin/mediatheque/documents/radiomaritime/Fiche_d_information_division_240_-_Avril_17.pdf" target="_blank" rel="noopener">ANFR, division 240</a>.</p>
     </section>
     <section id="ch-blanc" hidden>
       <div class="hero"><h2>Examens blancs <span class="paid">Capt'n</span></h2><p>Des questions tirées au hasard, au format de l'examen. Les réponses ne sont montrées qu'à la fin, comme le jour J.</p></div>
@@ -155,6 +167,9 @@ const BANK = [
   ['La marée haute suivante arrive environ :', '12 h 25 après la précédente (marée semi-diurne)', ['24 h après', '6 h après', '3 h après'], 'maree'],
   ['La règle des douzièmes sert à estimer :', 'La hauteur d\u2019eau à une heure donnée', ['La vitesse du vent', 'La distance parcourue', 'La consommation'], 'maree'],
   ['Pavillon Q hissé (jaune) :', 'Le bateau n\u2019a pas encore fait sa clearance', ['Le bateau est en détresse', 'Un plongeur est à l\u2019eau', 'Le bateau est à vendre'], 'reglement'],
+  ['En Belgique, pour utiliser une VHF ASN (DSC) en mer, il faut :', 'Le certificat SRC', ['Le certificat VHF restreint suffit', 'Aucun certificat', 'Le brevet radar'], 'vhf'],
+  ['Dans les eaux françaises, une VHF portative de 6 W sans ASN demande :', 'Aucune qualification', ['Le CRR', 'Le permis hauturier', 'Une autorisation du CROSS'], 'vhf'],
+  ['Hors des eaux territoriales françaises, pour utiliser une VHF il faut :', 'Le CRR', ['Le permis côtier suffit', 'Rien', 'Un brevet de yachtman'], 'vhf'],
   ['Le pavillon A (blanc et bleu) signifie :', 'Plongeur en immersion, tenez-vous à distance', ['Homme à la mer', 'J\u2019ai un pilote à bord', 'Je suis au mouillage'], 'reglement'],
 ];
 function shuffle(a) { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
@@ -183,7 +198,7 @@ function result() {
 }
 function toc() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'), a = p['examen-fr'], b = p['examen-be'], best = [a, b].filter(Boolean).sort((x, y) => y.best - x.best)[0]; $('tocB').textContent = best ? '★'.repeat(best.stars) + ' ' + best.best : 'à faire'; } catch (e) {} }
 for (const b of document.querySelectorAll('[data-f]')) b.onclick = () => start(b.dataset.f);
-const CH = ['be', 'fr', 'blanc'];
+const CH = ['be', 'fr', 'vhf', 'blanc'];
 function showCh(ch) { for (const b of document.querySelectorAll('button.tc')) b.classList.toggle('on', b.dataset.ch === ch); for (const id of CH) $('ch-' + id).hidden = id !== ch; history.replaceState(null, '', ch === 'be' ? location.pathname : '#' + ch); window.scrollTo({ top: 0 }); }
 for (const b of document.querySelectorAll('button.tc')) b.onclick = () => showCh(b.dataset.ch);
 toc(); const h0 = location.hash.slice(1); if (CH.includes(h0) && h0 !== 'be') showCh(h0);

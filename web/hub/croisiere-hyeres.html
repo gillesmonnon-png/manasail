@@ -113,6 +113,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bAgain">Refaire la croisière</button></div>
   </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="saves.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
@@ -153,7 +155,7 @@ function fresh() {
     step: 1, score: 100, ev: [], anchored: false, chain: 0, lunch: false, moored: false, grain: 0, grainT: 0, prep: {}, cool: {}, track: [], done: false };
 }
 let started = false;
-function save() { if (!started || !S || S.done) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...S, track: S.track.slice(-300) })); } catch (e) {} }
+function save() { if (!started || !S || S.done) return; try { window.MSave ? MSave.push(SAVE, { ...S, track: S.track.slice(-300) }) : localStorage.setItem(SAVE, JSON.stringify({ ...S, track: S.track.slice(-300) })); } catch (e) {} }
 function load() { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } }
 function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 3200); }
 function ev(txt, pts) { S.ev.push({ txt, pts, c: S.clock }); S.score = Math.max(0, S.score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
@@ -309,7 +311,7 @@ function closeDlg() { $('dlg').hidden = true; paused = false; }
 function finish() {
   S.done = true; paused = true;
   const st = S.score >= 90 ? 3 : S.score >= 70 ? 2 : S.score >= 50 ? 1 : 0;
-  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || S.score > o.best) p[EXID] = { best: S.score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); localStorage.removeItem(SAVE); } catch (e) {}
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p[EXID] || {}; if (!o.best || S.score > o.best) p[EXID] = { best: S.score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); window.MSave ? MSave.drop(SAVE) : localStorage.removeItem(SAVE); } catch (e) {}
   $('eTitle').textContent = st >= 2 ? 'Amarré à Port-Cros, belle journée !' : 'Amarré à Port-Cros… après quelques frayeurs';
   $('eSub').textContent = '★'.repeat(st) + '☆'.repeat(3 - st) + ' · ' + S.score + ' points · arrivée à ' + hhmm(S.clock);
   $('eEv').innerHTML = S.ev.map(e => '<li><span>' + hhmm(e.c) + ' · ' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
@@ -411,7 +413,7 @@ $('ap').onclick = () => { S.ap = !S.ap; S.apH = Math.round(S.hdg); };
 $('apM').onclick = () => { S.ap = true; S.apH = (Math.round(S.apH || S.hdg) - 10 + 360) % 360; };
 $('apP').onclick = () => { S.ap = true; S.apH = (Math.round(S.apH || S.hdg) + 10) % 360; };
 $('zIn').onclick = () => { zoom = Math.min(3, zoom * 1.5); }; $('zOut').onclick = () => { zoom = Math.max(0.03, zoom / 1.5); };
-$('bQuit').onclick = () => { save(); location.href = 'index.html'; };
+$('bQuit').onclick = () => { save(); (window.MSave ? MSave.flush() : Promise.resolve()).then(() => { location.href = 'index.html'; }); };
 addEventListener('pagehide', () => save());
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.done) save(); });
 function begin(fromSave) {
@@ -419,10 +421,13 @@ function begin(fromSave) {
   $('thr').value = S.thr; $('actions').dataset.k = ''; renderActions();
   msg(fromSave ? 'Reprise à ' + hhmm(S.clock) + ' · ' + (STEPS[S.step] || '').split('.')[0] : 'Moteur en marche. Sortez du port à 5 nœuds au plus.');
 }
-const sv = load();
-if (sv && !sv.done) { $('bGo').textContent = 'Reprendre (' + hhmm(sv.clock) + ')'; $('bNew').hidden = false; }
+let sv = load();
+const showResume = () => { if (sv && !sv.done) { $('bGo').textContent = 'Reprendre (' + hhmm(sv.clock) + ')'; $('bNew').hidden = false; } };
+showResume();
+// la sauvegarde du compte (autre appareil) peut être plus récente
+if (window.MSave) MSave.pull(SAVE).then(r => { if (r && !r.done && (!sv || (r.savedAt || 0) > (sv.savedAt || 0)) && $('brief').hidden === false) { sv = r; showResume(); } });
 $('bGo').onclick = () => begin(sv && !sv.done ? sv : null);
-$('bNew').onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
+$('bNew').onclick = () => { try { window.MSave ? MSave.drop(SAVE) : localStorage.removeItem(SAVE); } catch (e) {} begin(null); };
 $('bAgain').onclick = () => begin(null);
 S = sv && !sv.done ? sv : fresh(); requestAnimationFrame(loop);
 window.__cr = { get S() { return S; }, P, step, action, landDist, depthAt, setSpeed, save, finish, anchor };
