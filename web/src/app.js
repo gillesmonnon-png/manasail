@@ -50,9 +50,9 @@ function engineCmd(dt) {
 let coupled = false;
 // modes : 'full' (exercice noté complet), 'vhf' (appel à la capitainerie seul), 'libre' (sans points)
 let mode = (new URLSearchParams(location.search).get('mode') || '').replace(/[^a-z]/g, '');
-if (!['full', 'vhf', 'libre', 'longside'].includes(mode)) mode = BOATKEY === 'cata' ? 'full' : 'longside';
+if (!['full', 'vhf', 'libre', 'longside', 'depart'].includes(mode)) mode = BOATKEY === 'cata' ? 'full' : 'longside';
 if (BOATKEY !== 'cata' && (mode === 'full' || mode === 'vhf')) mode = 'longside'; // pendille et VHF notées : au catamaran
-if (BOATKEY === 'jetski' && mode === 'longside') mode = 'libre';
+if (BOATKEY === 'jetski' && (mode === 'longside' || mode === 'depart')) mode = 'libre';
 // accostage long-side : ponton d'accueil le long du quai, à l'est des voiliers
 const LSX = 47, LSBOL = [35, 39, 43, 47, 51, 55, 59];
 function lsState() {
@@ -63,6 +63,37 @@ function lsState() {
 }
 const norm180 = a => ((a % 360) + 540) % 360 - 180;
 const lsIn = (s, tol = 1) => s.gap > 0.1 && s.gap < 1.6 * tol && s.headingErr < 12 * tol && Math.abs(s.along) < 6 * tol && s.speed < 0.3 && s.yawRate < 2;
+// départ sur garde : le bateau part amarré long-side, tribord au quai (cap à l'ouest), vent plaquant du sud.
+// Tribord au quai : avec une hélice à droite, l'effet de pas en marche arrière écarte l'arrière du quai.
+function setupDepart() {
+  Object.assign(boat, { x: LSX, y: -(SPEC.B / 2 + 0.3), psi: 270 * S.DEG, u: 0, v: 0, r: 0 });
+  boat.lines = []; const Sp = SPEC, by = Sp.B / 2 - 0.2, L2 = Sp.L / 2;
+  const mk = (bx, lead, name, key) => { const w = S.toWorld(boat, bx, by), ax = w.x - lead, ay = marina.quayY; boat.lines.push({ bx, by, ax, ay, rest: Math.hypot(ax - w.x, ay - w.y) + 0.05, k: 25000, name, key }); };
+  mk(L2 - 0.4, 3, 'amarre avant', 'av'); mk(-L2 + 0.4, -3, 'amarre arrière', 'ar');
+  mk(L2 - 0.8, -Math.min(6, Sp.L * 0.5), 'garde avant', 'gav'); mk(-L2 + 0.8, Math.min(6, Sp.L * 0.5), 'garde arrière', 'gar');
+  phase = 'quay'; dep = { cast: [], swung: false, t0: 0 };
+  setTask('Vent plaquant : il vous pousse contre le quai. Larguez tout sauf la garde avant, un peu de marche avant, barre vers le quai (à tribord) : l\u2019arrière décolle. Puis point mort, larguez la garde et reculez franchement.');
+}
+let dep = null;
+const depAngle = () => Math.abs(norm180((boat.psi / S.DEG) - 270)); // angle pris par rapport au quai
+function castLine(key) {
+  const ln = boat.lines.find(l => l.key === key); if (!ln) return;
+  const others = boat.lines.filter(l => l.key !== key);
+  if (key === 'gav' && others.length) { addEvent('Garde avant larguée alors que d\u2019autres amarres tiennent encore', -5); }
+  if (key === 'gav' && !prep[1]) addEvent('Garde non doublée : l\u2019équipier a dû descendre sur le quai pour la larguer', -5);
+  if (key === 'gav' && depAngle() < 18) addEvent('Garde avant larguée trop tôt : l\u2019arrière n\u2019est pas décollé, le vent replaque le bateau', -10);
+  if (key === 'gav' && Math.abs(ctrl.lever[0]) >= NEUTRAL && ctrl.lever[0] > 0) addEvent('Garde larguée avec la marche avant engagée : point mort d\u2019abord, puis marche arrière', -5);
+  boat.lines = others; dep.cast.push(key); toast(ln.name.charAt(0).toUpperCase() + ln.name.slice(1) + ' larguée', 'good'); beep('ok');
+  if (!boat.lines.length) { phase = 'leaving'; setTask('Garde larguée : marche arrière franche pour dégager, puis sortez de la place.'); }
+  renderLineBtns();
+}
+function renderLineBtns() {
+  const box = $('lineBtns'); if (mode !== 'depart') { box.innerHTML = ''; return; }
+  const key = boat.lines.map(l => l.key).join();
+  if (box.dataset.k === key) return; box.dataset.k = key;
+  box.innerHTML = boat.lines.map(l => '<button class="act' + (l.key === 'gav' && boat.lines.length === 1 ? ' ready' : '') + '" data-l="' + l.key + '"><span>Larguer l\u2019' + l.name.replace('garde', 'garde').replace(/^amarre/, 'amarre') + '</span><span>⤫</span></button>').join('').replace(/l\u2019garde/g, 'la garde').replace(/l’garde/g, 'la garde');
+  for (const b of box.querySelectorAll('[data-l]')) b.onclick = () => castLine(b.dataset.l);
+}
 function attachLongside() {
   const Sp = SPEC, hd = boat.psi, f = { x: Math.sin(hd), y: Math.cos(hd) };
   const side = (() => { const st = S.toWorld(boat, 0, Sp.B / 2), pt = S.toWorld(boat, 0, -Sp.B / 2); return st.y > pt.y ? 1 : -1; })(); // côté quai : tribord (1) ou bâbord (-1)
@@ -78,9 +109,11 @@ function newRun() {
   const st = marina.start;
   boat = S.makeBoat(SPEC, { x: st.x, y: st.y, headingDeg: st.headingDeg, u: st.u, loaded: cfg.loaded });
   env = { wind: S.windVector(cfg.wD, cfg.wS), current: S.currentVector(cfg.cD, cfg.cS), gusts: cfg.gust ? 0.35 : 0 };
+  if (mode === 'depart') env = { wind: S.windVector(180, Math.max(10, cfg.wS)), current: S.currentVector(90, 0), gusts: 0.25 }; // vent plaquant : il pousse le bateau contre le quai
   t = 0; phase = 'approach'; events = []; score = 100; trail = []; lastHit = {}; crew = null; stopped = false;
   ctrl.throttle = SPEC.engines.map(() => 0); ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0; ctrl.bow = 0;
-  prep = ['p1', 'p2', 'p3'].map(id => mode !== 'full' || $(id).checked);
+  prep = ['p1', 'p2', 'p3'].map(id => !['full', 'longside', 'depart'].includes(mode) || $(id).checked);
+  if (mode === 'depart') setupDepart();
   const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant'];
   prep.forEach((ok, i) => { if (!ok) addEvent(prepNames[i], -5); });
   $('iScore').textContent = mode === 'libre' ? 'libre' : score;
@@ -94,6 +127,7 @@ function newRun() {
   if (mode === 'vhf') vToggle(true);
   updateButtons();
 }
+function once(k, cd, fn) { if ((lastHit['once' + k] ?? -1e9) + cd <= t) { lastHit['once' + k] = t; fn(); } }
 function addEvent(txt, pts) {
   if (mode === 'libre') pts = 0;
   events.push({ t, txt, pts }); score = Math.max(0, score + pts);
@@ -169,7 +203,7 @@ function loop(ts) {
   if (boat) draw();
   if ((uiTick += dtReal) > 0.1) { uiTick = 0; if (boat) updateUI(); }
   // point d'accès pour les tests automatiques
-window.__manasail = { place(x, y, h) { Object.assign(boat, { x, y, psi: h * S.DEG, u: 0, v: 0, r: 0 }); }, state: () => ({ phase, score, events, stopped: !!stopped }) };
+window.__manasail = { ls: () => ({ ...lsState(), phase, lines: boat.lines.length, lev: ctrl.lever.slice(), thr: ctrl.throttle.slice(), stopped: !!stopped }), cast: k => castLine(k), lever: (i, v) => setThrottle(i, v), rud: v => setRudder(v), place(x, y, h) { Object.assign(boat, { x, y, psi: h * S.DEG, u: 0, v: 0, r: 0 }); }, state: () => ({ phase, score, events, stopped: !!stopped }) };
 requestAnimationFrame(loop);
 }
 
@@ -183,7 +217,20 @@ function simStep(dt) {
   if (pd && pd.rest > pd.tighten) pd.rest = Math.max(pd.tighten, pd.rest - 0.35 * dt);
 
   // contacts
-  const hits = S.obstaclesHit(boat, marina);
+  let hits = S.obstaclesHit(boat, marina);
+  // le long du quai, pare-battages en place : contact souple, le bateau peut pivoter (départ sur garde, long-side)
+  if ((mode === 'longside' || mode === 'depart') && prep[0] && hits.length === 1 && hits[0] === 'le quai') {
+    const g0 = S.groundVelocity(boat, env), kn0 = (Math.hypot(g0.x, g0.y) + Math.abs(boat.r) * 6) / S.KN;
+    if (kn0 < 1.0) {
+      const pen = Math.max(...S.corners(boat).map(p => p.y)) - marina.quayY;
+      if (pen > 0) boat.y -= pen;
+      const f = { x: Math.sin(boat.psi), y: Math.cos(boat.psi) }, st = { x: Math.cos(boat.psi), y: -Math.sin(boat.psi) };
+      let wx = f.x * boat.u + st.x * boat.v, wy = f.y * boat.u + st.y * boat.v;
+      if (wy > 0) wy = 0; wx *= 0.985; // le pare-battage frotte un peu
+      boat.u = wx * f.x + wy * f.y; boat.v = wx * st.x + wy * st.y; boat.r *= 0.995;
+      hits = [];
+    }
+  }
   if (hits.length) {
     const g = S.groundVelocity(boat, env), sp = Math.hypot(g.x, g.y) + Math.abs(boat.r) * 6;
     Object.assign(boat, prev);
@@ -191,7 +238,7 @@ function simStep(dt) {
     for (const h of hits) {
       if (t - (lastHit[h] ?? -9) > 2) {
         const kn = sp / S.KN;
-        if (mode === 'longside' && h === 'le quai' && kn < 0.5 && prep[0]) { toast('Pare-battages au contact du quai', ''); }
+        if ((mode === 'longside' || mode === 'depart') && h === 'le quai' && kn < 0.5 && prep[0]) { toast('Pare-battages au contact du quai', ''); }
         else if (kn < 0.5 && prep[0]) { addEvent('Contact léger contre ' + h + ' (' + fmt(kn) + ' nd), amorti par les pare-battages', -5); toast('Contact léger contre ' + h, ''); beep('ok'); }
         else { addEvent('Choc contre ' + h + ' à ' + fmt(kn) + ' nd' + (prep[0] ? '' : ', sans pare-battages'), -20); toast('Choc contre ' + h + ' !', 'bad'); beep('bad'); }
       }
@@ -235,6 +282,15 @@ function simStep(dt) {
       crew = null; updateButtons();
     }
   }
+  if (mode === 'depart' && dep) {
+    if (phase === 'quay') {
+      const fwd = ctrl.lever.slice(0, NE).some(v => v >= NEUTRAL);
+      if (fwd && boat.lines.some(l => l.key === 'av' || l.key === 'gar')) once('strain', 15, () => addEvent('Marche avant contre une amarre encore tournée (amarre avant ou garde arrière)', -5));
+      if (ctrl.lever.slice(0, NE).some(v => v > 0.6) && boat.lines.length) once('gas', 20, () => addEvent('Trop de gaz sur la garde : le ralenti suffit', -3));
+      if (!dep.swung && depAngle() > 25) { dep.swung = true; toast('L\u2019arrière a décollé du quai', 'good'); }
+    }
+    if (phase === 'leaving') { const q = lsState(); if (q.gap > 5 && !stopped) { phase = 'done'; finish(); } }
+  }
   if (phase === 'approach' && t > 1 && mode !== 'longside') {
     const inPos = S.inPosition(ds, cfg.help ? 1.15 : 1);
     if (inPos !== $('aLines').classList.contains('ready')) updateButtons();
@@ -248,15 +304,15 @@ function finish() {
   if (mode === 'libre') { toast('Amarré. « Repartir » pour recommencer, ou « Menu » pour changer de mode', 'good'); beep('good'); audioEngines(); stopped = false; setTask('Bateau amarré. Touchez « Repartir » pour reprendre la mer.', true); return; }
   paused = true;
   const ds = S.dockState(boat, marina, env);
-  const ok = mode === 'longside' ? (() => { const q = lsState(); return q.gap < 2 && q.headingErr < 20; })() : ds.gap > 0.1 && ds.gap < 3 && ds.headingErr < 25;
+  const ok = mode === 'depart' ? true : mode === 'longside' ? (() => { const q = lsState(); return q.gap < 2 && q.headingErr < 20; })() : ds.gap > 0.1 && ds.gap < 3 && ds.headingErr < 25;
   if (!ok) addEvent('Bateau mal positionné une fois amarré', -15);
   if (t > 420) addEvent('Manœuvre longue (plus de 7 min)', -10);
   score = Math.max(0, score);
   const stars = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
-  $('dTitle').textContent = stars >= 2 ? 'Bien amarré, Capt’n' : stars ? 'Amarré, mais pas sans frayeurs' : 'Amarré… les voisins s’en souviendront';
+  $('dTitle').textContent = mode === 'depart' ? (stars >= 2 ? 'Beau départ sur garde, Capt’n' : 'Parti… en frottant un peu') : stars >= 2 ? 'Bien amarré, Capt’n' : stars ? 'Amarré, mais pas sans frayeurs' : 'Amarré… les voisins s’en souviendront';
   $('dStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('dScore').textContent = score;
-  saveProgress(mode === 'longside' ? 'longside-' + BOATKEY : 'amarrage-pendille', score, stars);
+  saveProgress(mode === 'depart' ? 'depart-' + BOATKEY : mode === 'longside' ? 'longside-' + BOATKEY : 'amarrage-pendille', score, stars);
   if (radio.step >= 3) saveProgress('vhf-capitainerie', Math.max(0, 100 - radio.err), radio.err ? (radio.err > 6 ? 1 : 2) : 3);
   $('dSub').textContent = 'points · ' + Math.floor(t / 60) + ' min ' + String(Math.round(t % 60)).padStart(2, '0') + ' s · ' + SCN().name.toLowerCase();
   let best = 0; const key = 'manasail.best.' + cfg.id;
@@ -272,6 +328,7 @@ function finish() {
   const has = s => events.some(e => e.txt.includes(s));
   if (has('Choc')) tips.push('Dans les dix derniers mètres, ne dépassez pas 0,5 nœud. Un coup d’avant bref suffit pour casser l’erre.');
   if (has('hélice')) tips.push('Restez à l’écart des pendilles voisines près du quai, ou passez au point mort au moment de les survoler.');
+  if (mode === 'depart') { tips.push('Départ sur garde avant : larguez tout sauf la garde avant, gros pare-battage à l\u2019avant, ralenti avant et barre vers le quai. Quand l\u2019arrière est bien décollé (30° environ), point mort, larguez la garde, marche arrière franche.'); if (!prep[1]) tips.push('Garde tournée en double (aller-retour sur le taquet du quai) : on la largue et la récupère du bord, sans descendre.'); }
   if (mode === 'longside') tips.push('Long-side : arrivez à 20 ou 30° du quai, cassez l\u2019erre, puis amenez l\u2019arrière avec la barre et un coup de marche avant' + (SPEC.propWalk > 0.1 ? ' ; en marche arrière, l\u2019effet de pas ramène l\u2019arrière vers bâbord : accostez de préférence bâbord au quai.' : '.'));
   if (has('ratées')) tips.push('Stabilisez le bateau à 1 ou 2 m du quai, cap à 180°, avant d’envoyer l’équipier aux amarres.');
   if (has('sans s’être annoncé') || has('canal 16')) tips.push('Avant l’entrée du port : canal 9, « Capitainerie, ici [bateau] », puis dimensions et durée. Le 16 reste libre pour la sécurité.');
@@ -301,7 +358,8 @@ function finishVhf() {
 // ---------- Boutons d'équipage ----------
 function updateButtons() {
   if (mode === 'longside' && boat) return updateButtonsLS();
-  $('aPend').style.display = '';
+  for (const id of ['aLines', 'aPend', 'aStop']) $(id).style.display = mode === 'depart' ? 'none' : '';
+  if (mode === 'depart') { renderLineBtns(); return; }
   const ds = boat ? S.dockState(boat, marina, env) : null;
   const inPos = ds && S.inPosition(ds, cfg.help ? 1.15 : 1);
   const L = $('aLines'), P = $('aPend'), X = $('aStop');
@@ -406,9 +464,9 @@ function draw() {
   }
   // ponton d'accueil (long-side)
   for (const bx of LSBOL) dot(X(bx), Y(-0.3), Math.max(2.5, 0.3 * s), '#4a4a44');
-  if (mode === 'longside') {
+  if (mode === 'longside' || mode === 'depart') {
     const half = SPEC.L / 2 + 1;
-    if (cfg.help && phase === 'approach') { cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 5]); cx.strokeRect(X(LSX - half), Y(-0.3), half * 2 * s, (SPEC.B + 0.6) * s); cx.setLineDash([]); }
+    if (cfg.help && phase === 'approach' && mode === 'longside') { cx.strokeStyle = '#c2187a'; cx.lineWidth = 2; cx.setLineDash([6, 5]); cx.strokeRect(X(LSX - half), Y(-0.3), half * 2 * s, (SPEC.B + 0.6) * s); cx.setLineDash([]); }
     cx.fillStyle = '#c2187a'; cx.font = '600 ' + Math.max(12, 1.3 * s) + 'px Barlow'; cx.textAlign = 'center'; cx.fillText('PONTON D\u2019ACCUEIL', X(LSX), Y(0) - 2.6 * s); cx.textAlign = 'left';
     for (const ln of boat.lines) { const p = S.toWorld(boat, ln.bx, ln.by); cx.strokeStyle = '#f0c070'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X(p.x), Y(p.y)); cx.lineTo(X(ln.ax), Y(ln.ay)); cx.stroke(); }
   }
@@ -812,9 +870,10 @@ const ORIG = { h2: null };
 function renderBrief() {
   if (!ORIG.h2) { ORIG.h2 = $('brief').querySelector('h2').textContent; ORIG.lead = $('brief').querySelector('.lead').textContent; ORIG.p = ['p1', 'p2', 'p3'].map(id => $(id).parentElement.lastChild.textContent); }
   $('brief').querySelector('h2').textContent = ORIG.h2; $('brief').querySelector('.lead').textContent = ORIG.lead; ['p1', 'p2', 'p3'].forEach((id, i) => { $(id).parentElement.lastChild.textContent = ORIG.p[i]; });
-  for (const b of $('modeSel').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.mode === mode); b.disabled = (BOATKEY !== 'cata' && (b.dataset.mode === 'full' || b.dataset.mode === 'vhf')) || (BOATKEY === 'jetski' && b.dataset.mode === 'longside'); }
+  for (const b of $('modeSel').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.mode === mode); b.disabled = (BOATKEY !== 'cata' && (b.dataset.mode === 'full' || b.dataset.mode === 'vhf')) || (BOATKEY === 'jetski' && (b.dataset.mode === 'longside' || b.dataset.mode === 'depart')); }
+  if (mode === 'depart') { $('p1').parentElement.lastChild.textContent = 'Pare-battages côté quai, un gros à l\u2019avant (point de pivot)'; $('p2').parentElement.lastChild.textContent = 'Garde avant tournée en double, pour la larguer du bord'; $('p3').parentElement.lastChild.textContent = 'Plan d\u2019eau dégagé derrière vous, équipage briefé'; }
   if (mode === 'longside') { $('p1').parentElement.lastChild.textContent = 'Pare-battages du côté du quai, à la bonne hauteur'; $('p2').parentElement.lastChild.textContent = 'Amarres avant, arrière et gardes préparées côté quai'; $('p3').parentElement.lastChild.textContent = 'Équipier au milieu du bateau avec la garde, prêt à descendre (sans sauter)'; }
-  if (BOATKEY !== 'cata' || mode === 'longside') { $('brief').querySelector('h2').textContent = (mode === 'longside' ? 'Accostage long-side · ' : 'Navigation libre · ') + BOATS[BOATKEY].name; $('brief').querySelector('.lead').textContent = BOATS[BOATKEY].txt + (mode === 'longside' ? ' Accostez le long du quai au ponton d\u2019accueil, faites passer les amarres et les gardes, coupez le moteur.' : ' Entrez dans le port, essayez les places, sortez, recommencez : pas de points.'); $('boatNote').hidden = false; $('boatNote').textContent = BOATKEY === 'cata' ? '' : 'La pendille et l\u2019appel VHF notés se font au catamaran ; ici : accostage long-side noté ou navigation libre.'; $('boatNote').hidden = BOATKEY === 'cata'; }
+  if (BOATKEY !== 'cata' || mode === 'longside' || mode === 'depart') { $('brief').querySelector('h2').textContent = (mode === 'depart' ? 'Départ sur garde · ' : mode === 'longside' ? 'Accostage long-side · ' : 'Navigation libre · ') + BOATS[BOATKEY].name; $('brief').querySelector('.lead').textContent = BOATS[BOATKEY].txt + (mode === 'depart' ? ' Vous êtes amarré long-side, tribord au quai, et le vent de sud vous plaque contre lui. Quittez la place sur la garde avant sans frotter.' : mode === 'longside' ? ' Accostez le long du quai au ponton d\u2019accueil, faites passer les amarres et les gardes, coupez le moteur.' : ' Entrez dans le port, essayez les places, sortez, recommencez : pas de points.'); $('boatNote').hidden = false; $('boatNote').textContent = BOATKEY === 'cata' ? '' : 'La pendille et l\u2019appel VHF notés se font au catamaran ; ici : accostage long-side noté ou navigation libre.'; $('boatNote').hidden = BOATKEY === 'cata'; }
   $('btnGo').textContent = mode === 'libre' ? 'Naviguer' : mode === 'vhf' ? 'Prendre la VHF' : 'Larguer les amarres';
   const list = $('scnList'); list.innerHTML = '';
   for (const sc of SCENARIOS) {
@@ -834,7 +893,7 @@ $('tLoad').onclick = () => { cfg.loaded = !cfg.loaded; renderBrief(); };
 $('tHelp').onclick = () => { cfg.help = !cfg.help; renderBrief(); };
 function start() {
   try { localStorage.setItem('manasail.cfg', JSON.stringify(cfg)); } catch (e) {}
-  $('scnName').textContent = (mode === 'longside' ? 'Accostage long-side' : mode === 'libre' ? 'Navigation libre' : mode === 'vhf' ? 'Appel à la capitainerie' : 'Amarrage à la pendille') + ' · ' + BOATS[BOATKEY].name + ' · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
+  $('scnName').textContent = (mode === 'depart' ? 'Départ sur garde' : mode === 'longside' ? 'Accostage long-side' : mode === 'libre' ? 'Navigation libre' : mode === 'vhf' ? 'Appel à la capitainerie' : 'Amarrage à la pendille') + ' · ' + BOATS[BOATKEY].name + ' · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
   newRun(); setRudder(0); renderThrottles();
   $('brief').hidden = true; $('debrief').hidden = true; paused = false; $('btnPause').textContent = 'Pause';
   audioStart(); audioEngines();

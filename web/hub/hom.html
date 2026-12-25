@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ManaSail · Homme à la mer</title>
+<meta name="claude:search" content="Exercice homme à la mer au moteur : alerte, bouée et perche, vigie qui pointe, bouton MOB du GPS, appel MAYDAY sur le canal 16, retour vers la personne, approche lente face au vent et point mort près de la victime pour éviter l'hélice. Monocoque, catamaran ou semi-rigide. Plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un instructeur calme qui garde la tête froide quand tout s'accélère.
+   IDEA: la mer vue d'en haut, une petite tête orange qui disparaît dans les vagues.
+   PICTURE: vagues qui moutonnent, sillage, la victime et sa bouée, le repère MOB.
+   COLOUR and TYPE: mer gris-bleu, orange de sécurité, magenta pour vous ; Barlow.
+   LAYOUT: plan d'eau plein écran, actions d'alerte à droite, barre et gaz sous les pouces. */
+:root{--ink:#10232c;--pink:#c2187a;--panel:#0f1c22e0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#4f7f8f;font:16px/1.4 Barlow,system-ui,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:10px;right:250px;top:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}.top>*{pointer-events:auto}
+.pill{background:var(--panel);border-radius:12px;padding:6px 12px;display:grid;line-height:1.1}.pill span{font-size:12px;color:#9fc4cc;font-weight:600}.pill b{font:700 23px 'Barlow Condensed'}
+.top a{background:var(--panel);color:#fff;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 14px;min-height:44px;font-weight:600}
+.side{position:absolute;right:10px;top:10px;width:230px;display:grid;gap:6px}
+.side h3{margin:4px 0 0;font:600 12.5px Barlow;color:#d8eef3}
+.act{background:var(--panel);color:#fff;text-align:left;font-weight:600;display:flex;justify-content:space-between;gap:6px;align-items:center;min-height:48px}
+.act.ready{background:var(--pink)}.act.done{background:#1f6b40}
+.task{position:absolute;left:calc(50% - 120px);transform:translateX(-50%);top:74px;background:var(--panel);border-radius:12px;padding:8px 14px;font-weight:600;max-width:min(520px,60%);text-align:center}
+.msg{position:absolute;left:calc(50% - 120px);transform:translateX(-50%);top:130px;background:#0f1c22f0;border-radius:12px;padding:8px 16px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:60%}
+.msg.on{opacity:1}.msg.bad{background:#a4261cf0}.msg.good{background:#1f7a46f0}
+.ctl{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}.ctl>*{pointer-events:auto}
+.helm{display:flex;gap:8px}.helm button{width:84px;height:84px;border-radius:18px;background:var(--panel);color:#fff;font:700 30px Barlow}.helm button.on{background:var(--pink)}
+.gas{background:var(--panel);border-radius:18px;padding:10px;display:grid;gap:6px;justify-items:center;width:130px}
+.gas span{font-size:12px;color:#9fc4cc;font-weight:600}.gas input{writing-mode:vertical-lr;direction:rtl;width:48px;height:160px;accent-color:#c2187a}.gas b{font:700 18px 'Barlow Condensed'}
+.gas button{background:#33464e;color:#fff;font-weight:700;width:100%}
+.ov{position:absolute;inset:0;background:#0a1418b3;display:grid;place-items:center;padding:14px;z-index:5}.ov[hidden]{display:none}
+.card{background:#fbfaf6;color:var(--ink);border-radius:20px;padding:22px;max-width:700px;width:100%;max-height:92vh;overflow:auto}
+.card h2{margin:0 0 6px;font:700 32px/1.05 'Barlow Condensed'}.card p{margin:0 0 10px;color:#3d5560}.card ol{margin:6px 0 12px;padding-left:20px}.card li{margin:4px 0}
+.go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:#fff;font-weight:700;min-height:52px;padding:0 22px}.ghost{background:#eef3f4;color:var(--ink);font-weight:600;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px;padding:0 16px}
+.events{list-style:none;padding:0}.events li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8ea;padding:5px 0}.neg{color:#b02b1f}.pos{color:#1f7a46}
+.big{font:700 60px/1 'Barlow Condensed'}.stars{font-size:36px;color:#d99a12;letter-spacing:4px}
+.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;vertical-align:middle}
+@media (max-width:760px){.side{top:auto;bottom:120px;width:200px}.top{right:10px}.task,.msg{left:50%;max-width:90%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <a href="index.html">← Port</a>
+  <div class="pill"><span>Chrono</span><b id="iTime">0:00</b></div>
+  <div class="pill"><span>Vitesse</span><b id="iSpd">0,0 nd</b></div>
+  <div class="pill"><span>Distance victime</span><b id="iDist">–</b></div>
+  <div class="pill"><span>Score</span><b id="iScore">100</b></div>
+</div>
+<div class="task" id="task"></div>
+<div class="msg" id="msg"></div>
+<div class="side" id="side"></div>
+<div class="ctl">
+  <div class="helm"><button id="bL" aria-label="Barre à bâbord">◀</button><button id="bR" aria-label="Barre à tribord">▶</button></div>
+  <div class="gas"><span>Moteur</span><input type="range" id="gas" min="-100" max="100" step="5" value="40" aria-label="Moteur : avant en haut, arrière en bas"><b id="gasO">AV 40 %</b><button id="bN">Point mort</button></div>
+</div>
+<div class="ov" id="brief">
+  <div class="card">
+    <h2 id="bTitle">Homme à la mer <span class="paid">Capt'n</span></h2>
+    <p>Vous naviguez au moteur, 6 nœuds, mer agitée. Un équipier va tomber à l'eau. Tout se joue dans les premières secondes.</p>
+    <ol>
+      <li><b>Crier</b> « Un homme à la mer ! » pour alerter tout le bord.</li>
+      <li><b>Lancer la bouée et la perche</b> tout de suite : elles marquent la position et aident la victime.</li>
+      <li><b>Désigner une vigie</b> qui ne quitte jamais la victime des yeux et la montre du bras.</li>
+      <li><b>Bouton MOB</b> du GPS : il garde la position.</li>
+      <li><b>MAYDAY</b> sur le canal 16 (ou le bouton de détresse ASN).</li>
+      <li>Revenir, approcher <b>lentement, face au vent</b>, et passer au <b>point mort</b> près de la victime : l'hélice tue.</li>
+    </ol>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bGo">Partir</button></div>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="eTitle">Équipier récupéré</h2>
+    <div class="stars" id="eStars"></div><div class="big" id="eScore"></div><p id="eSub"></p>
+    <ul class="events" id="eEv"></ul>
+    <div class="go"><a class="ghost" href="index.html">Retour au port</a><button class="primary" id="bAgain">Recommencer</button></div>
+  </div>
+</div>
+<script src="sim.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const S = Sim, KN = S.KN, D = Math.PI / 180;
+const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const NAMES = { cata: 'Catamaran 42 pi', roue: 'Monocoque 38 pi', franche: 'Monocoque 25 pi', horsbord: 'Semi-rigide 6 m' };
+const BK = (() => { let k = new URLSearchParams(location.search).get('boat'); if (!k) try { k = JSON.parse(localStorage.getItem('manasail.boat') || '""'); } catch (e) {} return NAMES[k] ? k : 'roue'; })();
+const SPEC = S.SPECS[BK], NE = SPEC.engines.length;
+const WIND_FROM = 250, env = { wind: S.windVector(WIND_FROM, 16), current: S.currentVector(100, 0.6), gusts: 0.25 };
+const ACTS = [['cri', 'Crier « Un homme à la mer ! »', 5], ['bouee', 'Lancer la bouée et la perche', 10], ['vigie', 'Désigner une vigie qui pointe', 15], ['mob', 'Bouton MOB du GPS', 20], ['mayday', 'MAYDAY canal 16 / ASN', 120]];
+let b, ctrl, t, fallT, mob, buoy, mark, done, score, ev, cool, steer = 0, paused = true, acts, prop, msgT, phase;
+function msg(s, k = '') { const m = $('msg'); m.textContent = s; m.className = 'msg on ' + k; clearTimeout(msgT); msgT = setTimeout(() => m.className = 'msg', 2800); }
+function add(txt, pts) { ev.push({ txt, pts }); score = Math.max(0, score + pts); if (pts < 0) msg(txt + ' (' + pts + ')', 'bad'); }
+function once(k, cd, fn) { if ((cool[k] ?? -1e9) + cd <= t) { cool[k] = t; fn(); } }
+function reset() {
+  b = S.makeBoat(SPEC, { x: 0, y: 0, headingDeg: 20, u: 3, loaded: false });
+  ctrl = { throttle: SPEC.engines.map(() => 0.4), rudder: 0 }; t = 0; fallT = 6 + Math.random() * 8; mob = null; buoy = null; mark = null; done = false;
+  score = 100; ev = []; cool = {}; acts = {}; prop = false; phase = 'cruise'; $('gas').value = 40;
+  $('task').textContent = 'Route au nord-nord-est. Restez attentif…'; renderSide();
+}
+function renderSide() {
+  const box = $('side');
+  box.innerHTML = '<h3>Alerte et sécurité</h3>' + ACTS.map(([k, n]) => '<button class="act ' + (acts[k] ? 'done' : phase === 'mob' ? 'ready' : '') + '" data-a="' + k + '"' + (phase === 'cruise' ? ' disabled' : '') + '><span>' + n + '</span><span>' + (acts[k] ? Math.round(acts[k]) + ' s' : '') + '</span></button>').join('') +
+    '<h3>Récupération</h3><button class="act' + (phase === 'mob' && mob && dist() < 4 ? ' ready' : '') + '" data-a="pick"' + (phase !== 'mob' ? ' disabled' : '') + '><span>Récupérer l\u2019équipier</span><span></span></button>';
+  for (const el of box.querySelectorAll('[data-a]')) el.onclick = () => act(el.dataset.a);
+}
+const dist = () => mob ? Math.hypot(mob.x - b.x, mob.y - b.y) : 999;
+function act(k) {
+  if (phase !== 'mob') return;
+  if (k === 'pick') return pick();
+  if (acts[k]) return;
+  const dt = t - fallT; acts[k] = dt;
+  const lim = ACTS.find(a => a[0] === k)[2];
+  if (dt > lim) add(ACTS.find(a => a[0] === k)[1] + ' : trop tard (' + Math.round(dt) + ' s)', k === 'mayday' ? -5 : -8); else msg(ACTS.find(a => a[0] === k)[1] + ' ✓', 'good');
+  if (k === 'bouee') { const d = dist(); buoy = d < 25 ? { x: mob.x + 3, y: mob.y - 2 } : { x: b.x - Math.sin(b.psi) * 6, y: b.y - Math.cos(b.psi) * 6 }; if (d >= 25) add('Bouée lancée trop loin de la victime : elle n\u2019y arrive pas', -5); }
+  if (k === 'mob') mark = { x: mob.x, y: mob.y };
+  renderSide();
+}
+function pick() {
+  const d = dist(), g = S.groundVelocity(b, env), sp = Math.hypot(g.x - env.current.x, g.y - env.current.y);
+  if (d > 4) { msg('Trop loin : l\u2019équipier n\u2019attrape pas le bout', 'bad'); return; }
+  if (sp > 0.7) { add('Trop vite pour saisir l\u2019équipier : approche manquée', -5); return; }
+  const twa = Math.abs(((WIND_FROM - b.psi / D) % 360 + 540) % 360 - 180);
+  if (twa > 70) add('Récupération vent de travers ou arrière : le bateau dérive sur la victime', -5);
+  const tt = t - fallT;
+  if (tt > 300) add('Récupération après plus de 5 minutes : l\u2019eau froide épuise vite', -15); else if (tt > 180) add('Récupération après plus de 3 minutes', -5);
+  for (const [k, n] of ACTS) if (!acts[k]) add('Oubli : ' + n.toLowerCase(), k === 'mayday' ? -10 : -10);
+  finish(tt);
+}
+function finish(tt) {
+  done = true; paused = true;
+  const st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const id = 'hom-' + BK, o = p[id] || {}; if (!o.best || score > o.best) p[id] = { best: score, stars: st, date: Date.now() }; if (!p['hom-manoeuvre'] || score > p['hom-manoeuvre'].best) p['hom-manoeuvre'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('eTitle').textContent = st >= 2 ? 'Équipier récupéré, bien joué' : 'Équipier récupéré… de justesse';
+  $('eStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('eScore').textContent = score;
+  $('eSub').textContent = 'Récupéré en ' + Math.floor(tt / 60) + ' min ' + String(Math.round(tt % 60)).padStart(2, '0') + ' s · ' + NAMES[BK];
+  $('eEv').innerHTML = (ev.length ? ev : [{ txt: 'Protocole complet, sans faute', pts: 0 }]).map(e => '<li><span>' + e.txt + '</span><b class="' + (e.pts < 0 ? 'neg' : 'pos') + '">' + (e.pts || '✓') + '</b></li>').join('');
+  $('end').hidden = false;
+}
+function sim(dt) {
+  t += dt;
+  const g = +$('gas').value / 100;
+  ctrl.throttle = SPEC.engines.map(() => g);
+  ctrl.rudder += (steer - ctrl.rudder) * Math.min(1, dt * 4);
+  S.step(b, ctrl, env, t, dt);
+  if (phase === 'cruise' && t >= fallT) {
+    phase = 'mob'; const st = S.toWorld(b, -SPEC.L / 2 - 1, 0); mob = { x: st.x, y: st.y };
+    msg('Un équipier est tombé à l\u2019eau par l\u2019arrière !', 'bad'); $('task').textContent = 'Homme à la mer ! Alerte, bouée, vigie, MOB, MAYDAY… puis revenez le chercher.'; renderSide();
+  }
+  if (mob) {
+    // la victime dérive avec le courant et un peu avec le vent
+    mob.x += (env.current.x + env.wind.x * 0.02) * dt; mob.y += (env.current.y + env.wind.y * 0.02) * dt;
+    if (buoy) { buoy.x += (env.current.x + env.wind.x * 0.03) * dt; buoy.y += (env.current.y + env.wind.y * 0.03) * dt; }
+    const d = dist();
+    // hélice : moteur embrayé tout près de la victime
+    if (d < 6 && Math.abs(g) > 0.05) once('prop', 30, () => add('Moteur embrayé à moins de 6 m de la victime : risque d\u2019hélice', -15));
+    if (d < 2.5) { const g2 = S.groundVelocity(b, env); if (Math.hypot(g2.x - env.current.x, g2.y - env.current.y) > 1.5) once('hit', 20, () => add('Le bateau heurte la victime', -20)); }
+    if (d > 150 && !acts.vigie && !acts.mob) once('lost', 60, () => msg('Vous l\u2019avez perdu de vue dans les vagues ! Il fallait une vigie et le MOB', 'bad'));
+  }
+  $('iTime').textContent = mob ? Math.floor((t - fallT) / 60) + ':' + String(Math.floor((t - fallT) % 60)).padStart(2, '0') : '0:00';
+  const sp = Math.hypot(S.groundVelocity(b, env).x, S.groundVelocity(b, env).y) / KN; $('iSpd').textContent = fmt(sp) + ' nd';
+  $('iDist').textContent = mob ? (visible() ? Math.round(dist()) + ' m' : '??') : '–';
+  $('iScore').textContent = score;
+  $('gasO').textContent = Math.abs(g) < 0.05 ? 'Point mort' : (g > 0 ? 'AV ' : 'AR ') + Math.round(Math.abs(g) * 100) + ' %';
+  if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) renderSide();
+}
+const visible = () => mob && (dist() < 80 || acts.vigie || (dist() < 150 && Math.sin(t * 1.7) > -0.2));
+// ---------- dessin ----------
+let W, H, dpr;
+function resize() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
+addEventListener('resize', resize); resize();
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const z = Math.max(1.6, Math.min(5, Math.min(W, H) / 160));
+  const T = (x, y) => [W / 2 + (x - b.x) * z, H * 0.55 - (y - b.y) * z];
+  cx.fillStyle = '#4f7f8f'; cx.fillRect(0, 0, W, H);
+  // vagues (moutons)
+  cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1.5;
+  const wa = (WIND_FROM + 90) * D;
+  for (let i = 0; i < 90; i++) { const px = b.x + ((i * 131 + Math.floor(t * 2) * 7) % 400) - 200, py = b.y + ((i * 71 + Math.floor(t * 3) * 5) % 300) - 150; const [x, y] = T(px, py); cx.beginPath(); cx.moveTo(x - Math.sin(wa) * 7, y + Math.cos(wa) * 7); cx.lineTo(x + Math.sin(wa) * 7, y - Math.cos(wa) * 7); cx.stroke(); }
+  if (mark) { const [x, y] = T(mark.x, mark.y); cx.strokeStyle = '#ffcf3a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - 8, y - 8); cx.lineTo(x + 8, y + 8); cx.moveTo(x + 8, y - 8); cx.lineTo(x - 8, y + 8); cx.stroke(); cx.fillStyle = '#ffcf3a'; cx.font = '700 12px Barlow'; cx.textAlign = 'center'; cx.fillText('MOB', x, y - 12); }
+  if (buoy) { const [x, y] = T(buoy.x, buoy.y); cx.strokeStyle = '#ff7a00'; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, Math.max(4, 0.4 * z), 0, 7); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - 18); cx.stroke(); cx.fillStyle = '#ff7a00'; cx.fillRect(x, y - 18, 7, 5); }
+  if (mob && visible()) { const [x, y] = T(mob.x, mob.y); cx.fillStyle = '#ff7a00'; cx.beginPath(); cx.arc(x, y, Math.max(4, 0.35 * z), 0, 7); cx.fill(); cx.fillStyle = '#f2c9a0'; cx.beginPath(); cx.arc(x, y - 1, Math.max(2.5, 0.2 * z), 0, 7); cx.fill(); }
+  // vigie : trait vers la victime
+  if (mob && acts.vigie && !done) { const [x0, y0] = T(b.x, b.y), [x1, y1] = T(mob.x, mob.y); cx.strokeStyle = 'rgba(255,207,58,.6)'; cx.setLineDash([4, 6]); cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke(); cx.setLineDash([]); }
+  // bateau
+  { const [x, y] = T(b.x, b.y); cx.save(); cx.translate(x, y); cx.rotate(b.psi); const L = SPEC.L * z, B = SPEC.B * z;
+    cx.fillStyle = SPEC.kind === 'rib' ? '#e9ecee' : '#fff'; cx.strokeStyle = '#c2187a'; cx.lineWidth = 2;
+    if (!SPEC.kind) { for (const sx of [-B / 2, B / 2 - SPEC.hullW * z]) { cx.fillRect(sx, -L / 2, SPEC.hullW * z, L); cx.strokeRect(sx, -L / 2, SPEC.hullW * z, L); } cx.fillStyle = '#eef6f6'; cx.fillRect(-B / 2 + SPEC.hullW * z, -L * 0.15, B - 2 * SPEC.hullW * z, L * 0.6); }
+    else { cx.beginPath(); cx.moveTo(0, -L / 2); cx.bezierCurveTo(B * 0.62, -L * 0.3, B / 2, L * 0.25, B * 0.42, L / 2); cx.lineTo(-B * 0.42, L / 2); cx.bezierCurveTo(-B / 2, L * 0.25, -B * 0.62, -L * 0.3, 0, -L / 2); cx.closePath(); cx.fill(); cx.stroke(); }
+    cx.restore(); }
+  // vent
+  cx.save(); cx.translate(54, H - 160); cx.fillStyle = '#0f1c22d9'; cx.beginPath(); cx.arc(0, 0, 36, 0, 7); cx.fill(); cx.rotate((WIND_FROM + 180) * D); cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, 20); cx.lineTo(0, -20); cx.moveTo(-7, -9); cx.lineTo(0, -21); cx.lineTo(7, -9); cx.stroke(); cx.restore();
+  cx.fillStyle = '#fff'; cx.font = '600 12px Barlow'; cx.textAlign = 'center'; cx.fillText('vent 16 nd', 54, H - 112);
+}
+let last = 0;
+function loop(ts) { const real = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; if (!paused && !done) { let l = real; while (l > 0) { const dt = Math.min(0.02, l); l -= dt; sim(dt); } } if (b) draw(); requestAnimationFrame(loop); }
+const hold = (el, v) => { el.addEventListener('pointerdown', e => { e.preventDefault(); steer = v; el.classList.add('on'); }); const o = () => { if (steer === v) steer = 0; el.classList.remove('on'); }; el.addEventListener('pointerup', o); el.addEventListener('pointercancel', o); el.addEventListener('pointerleave', o); };
+hold($('bL'), -1); hold($('bR'), 1);
+$('bN').onclick = () => { $('gas').value = 0; };
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') steer = -1; if (e.key === 'ArrowRight') steer = 1; if (e.key === 'ArrowUp') $('gas').value = Math.min(100, +$('gas').value + 10); if (e.key === 'ArrowDown') $('gas').value = Math.max(-100, +$('gas').value - 10); if (e.key === ' ') { e.preventDefault(); $('gas').value = 0; } });
+addEventListener('keyup', e => { if ((e.key === 'ArrowLeft' && steer < 0) || (e.key === 'ArrowRight' && steer > 0)) steer = 0; });
+$('bTitle').firstChild.textContent = 'Homme à la mer · ' + NAMES[BK] + ' ';
+$('bGo').onclick = () => { reset(); $('brief').hidden = true; paused = false; };
+$('bAgain').onclick = () => { $('end').hidden = true; $('brief').hidden = false; };
+reset(); requestAnimationFrame(loop);
+window.__hom = { get b() { return b; }, get mob() { return mob; }, get score() { return score; }, get ev() { return ev; }, set steer(v) { steer = v; }, sim, act, setFall(v) { fallT = v; } };
+}
+</script>
+</body>
+</html>

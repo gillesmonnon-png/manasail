@@ -199,7 +199,8 @@ const EX = [
   { id: 'prise-ris-1', name: 'Prise de ris en mer', boats: ['roue'], href: 'ris.html', note: 'Vent qui forcit, gréement courant au roof' },
   { id: 'ris-franche', name: 'Prise de ris à la barre franche', boats: ['franche'], soon: true },
   { id: 'virement', name: 'Virement de bord et empannage', boats: ['roue', 'franche', 'cata'], soon: true },
-  { id: 'hom-manoeuvre', name: 'Homme à la mer : manœuvre de récupération', boats: ['roue', 'franche', 'cata', 'horsbord'], soon: true },
+  ...['roue', 'franche', 'cata', 'horsbord'].map(b => ({ id: 'hom-' + b, name: 'Homme à la mer : alerte et récupération au moteur', boats: [b], href: 'hom.html?boat=' + b, note: 'Bouée, vigie, MOB, MAYDAY, approche face au vent, point mort' })),
+  ...[['roue', 'tribord au quai, l\u2019effet de pas aide'], ['franche', 'barre franche, tribord au quai'], ['horsbord', 'hors-bord orientable'], ['cata', 'deux moteurs']].map(([b, n]) => ({ id: 'depart-' + b, name: 'Départ de quai sur garde, vent plaquant', boats: [b], href: 'amarrage.html?mode=depart&boat=' + b, note: n })),
   { id: 'jetski-base', name: 'Prise en main et bande des 300 m', boats: ['jetski'], href: 'jetski.html', note: 'Chenal à 5 nœuds, zone de baignade, slalom, retour à la cale' },
   { id: 'hb-accostage', name: 'Accostage et départ de quai', boats: ['horsbord'], soon: true },
 ];
