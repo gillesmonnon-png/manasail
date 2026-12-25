@@ -145,16 +145,28 @@ button:focus-visible,a:focus-visible,.hot:focus-visible{outline:3px solid #6fd3d
 .field{display:grid;gap:4px;margin:6px 0 12px}
 .field input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink);font-size:16px}
 .note{font-size:13px;color:var(--quiet);margin-top:12px}
+.acct{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:14px;font-size:14.5px}
+.ghostb{background:color-mix(in srgb,var(--paper) 80%,var(--water));color:var(--ink);font-weight:600}
+.acct-form{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.acct-form label{display:grid;gap:3px;font-size:14px;font-weight:600}
+.acct-form input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink);font-size:16px;font-weight:400}
+.acct-form .play{justify-content:center;border:0;cursor:pointer;font-size:16px}
+.acct-form .msg{margin:0;font-size:14px;font-weight:600;color:var(--pink)}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg2 button{background:color-mix(in srgb,var(--paper) 80%,var(--water));color:var(--ink);font-weight:600;min-height:40px}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
 .stats div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stats b{display:block;font:700 26px/1 'Barlow Condensed'}.stats span{font-size:12.5px;color:var(--quiet)}
 </style>
   <aside class="sheet" id="sheet" aria-live="polite"></aside>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const SKIPPERLOG_URL = 'https://www.manaquestexperience.com/'; // adresse exacte de SkipperLog à confirmer
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
 // ---------- flotte et exercices ----------
@@ -168,6 +180,7 @@ const BOATS = [
 // common : exercice commun à toutes les embarcations, validé une seule fois
 const EX = [
   { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html', note: 'Canal du port, demande de place, collationnement' },
+  { id: 'iala-a', name: 'Balisage IALA région A', boats: '*', common: true, href: 'autorites.html', note: 'Bureau des autorités : latérales, cardinales, dangers' },
   { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, soon: true, note: 'Au fanal bâbord' },
   { id: 'hom-theorie', name: 'Homme à la mer : protocole', boats: '*', common: true, soon: true, note: 'Alerte, vigie, bouée, MOB, VHF' },
   { id: 'amarrage-pendille', name: 'Amarrage cul à quai à la pendille', boats: ['cata'], href: 'amarrage.html', note: 'Deux moteurs, vent, courant' },
@@ -227,26 +240,81 @@ function boatShape(id, x, y) {
   }
 }
 
+// ---------- comptes (Supabase, partagés avec l'écosystème ManaQuest) ----------
+let sb = null, user = null, authMode = 'signup', authMsg = '';
+try { sb = supabase.createClient('https://vpsbykisjmbnemqzttuq.supabase.co', 'sb_publishable_KSStuUXxAuKntqSLkxaQOQ_5JAVf-qD'); } catch (e) { sb = null; }
+async function syncFromServer() {
+  if (!sb || !user) return;
+  try {
+    const { data: pr } = await sb.from('manasail_profiles').select('nickname, boat').eq('user_id', user.id).maybeSingle();
+    if (pr) { if (pr.nickname) prof.name = pr.nickname; if (pr.boat) boat = pr.boat; store.set('manasail.profile', prof); store.set('manasail.boat', boat); }
+    else await sb.from('manasail_profiles').insert({ user_id: user.id, nickname: prof.name || null, boat });
+    const { data: rows } = await sb.from('manasail_progress').select('ex_id, best, stars, updated_at').eq('user_id', user.id);
+    const local = prog(), merged = { ...local };
+    for (const r of rows || []) { const l = merged[r.ex_id]; if (!l || r.best > l.best) merged[r.ex_id] = { best: r.best, stars: r.stars, date: Date.parse(r.updated_at) }; }
+    store.set('manasail.progress', merged);
+    // remonter ce qui n'est que sur cet appareil (ou meilleur ici)
+    const up = Object.entries(merged).filter(([k, v]) => { const r = (rows || []).find(x => x.ex_id === k); return !r || v.best > r.best; })
+      .map(([k, v]) => ({ user_id: user.id, ex_id: k, best: v.best, stars: v.stars || 0, updated_at: new Date().toISOString() }));
+    if (up.length) await sb.from('manasail_progress').upsert(up);
+  } catch (e) { /* hors ligne : on garde la progression locale */ }
+  renderCapt(); renderCatways(); if (curSel === 'capitaine') select('capitaine');
+}
+let saveT;
+function saveProfile() { if (!sb || !user) return; clearTimeout(saveT); saveT = setTimeout(() => sb.from('manasail_profiles').upsert({ user_id: user.id, nickname: prof.name || null, boat, updated_at: new Date().toISOString() }), 600); }
+function accountHtml() {
+  if (!sb) return '<p class="note">Connexion indisponible pour le moment : la progression reste sur cet appareil.</p>';
+  if (user) return '<div class="acct"><span>Connecté : <b>' + esc(user.email) + '</b></span><button class="ghostb" id="logout">Se déconnecter</button></div>';
+  const su = authMode === 'signup';
+  return '<form class="acct-form" id="authForm"><div class="seg2"><button type="button" data-m="signup" aria-pressed="' + su + '">Créer un compte</button><button type="button" data-m="login" aria-pressed="' + !su + '">Se connecter</button></div>' +
+    '<label>E-mail<input type="email" id="aMail" autocomplete="email" required></label>' +
+    '<label>Mot de passe<input type="password" id="aPass" autocomplete="' + (su ? 'new-password' : 'current-password') + '" minlength="8" required></label>' +
+    '<button class="play" type="submit">' + (su ? 'Créer mon compte de capitaine' : 'Me connecter') + '</button>' +
+    (authMsg ? '<p class="msg">' + esc(authMsg) + '</p>' : '') +
+    '<p class="note">' + (su ? 'Votre progression actuelle sera rattachée au compte. Un compte ManaRide fonctionne aussi ici.' : 'Même compte que ManaRide si vous en avez un.') + '</p></form>';
+}
+function bindAccount() {
+  const f = $('authForm');
+  if (f) {
+    for (const b of f.querySelectorAll('[data-m]')) b.onclick = () => { authMode = b.dataset.m; authMsg = ''; select('capitaine'); };
+    f.onsubmit = async e => {
+      e.preventDefault(); const email = $('aMail').value.trim(), password = $('aPass').value;
+      authMsg = '…'; const btn = f.querySelector('.play'); btn.disabled = true;
+      try {
+        const r = authMode === 'signup' ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+        if (r.error) authMsg = r.error.message.includes('Invalid login') ? 'E-mail ou mot de passe incorrect.' : r.error.message.includes('already registered') ? 'Ce compte existe déjà : connectez-vous.' : 'Erreur : ' + r.error.message;
+        else if (!r.data.session) authMsg = 'Compte créé. Confirmez votre adresse depuis l\u2019e-mail reçu, puis connectez-vous.';
+        else authMsg = '';
+      } catch (err) { authMsg = 'Pas de connexion au serveur, réessayez.'; }
+      btn.disabled = false; select('capitaine');
+    };
+  }
+  const lo = $('logout'); if (lo) lo.onclick = async () => { await sb.auth.signOut(); };
+}
+if (sb) sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id; user = session ? session.user : null; if (user && user.id !== was) syncFromServer(); else if (!user) { renderCapt(); if (curSel === 'capitaine') select('capitaine'); } });
+
 // ---------- fiches des lieux ----------
 const PLACES = {
   capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html']] },
   douanes: { title: 'Poste des douanes', sub: 'Ce qu\u2019il faut faire et déclarer pour sa clearance.', items: [['Entrée et sortie de l\u2019espace Schengen et de l\u2019UE : clearance, papiers', 'soon'], ['Pavillon Q, déclaration d\u2019arrivée, papiers du bord', 'soon'], ['Marchandises, alcool, tabac, animaux à bord', 'soon'], ['Fiches par pays de destination', 'soon']] },
-  autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Règles de barre et de route (COLREG / RIPAM), balisage IALA A', 'soon'], ['Examens blancs chronométrés', 'soon']] },
-  armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog', 'soon'], ['Milles et navigations validés comme références de capitaine', 'soon']] },
-  yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur.', items: [['Régate en catamaran de sport (type Nacra 500) : parcours standard de 3 tours, multijoueur', 'soon'], ['Classement du club et défis entre membres', 'soon']] },
+  autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Balisage IALA région A : cours et quiz', 'go', 'autorites.html'], ['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Règles de barre et de route (COLREG / RIPAM), balisage IALA A', 'soon'], ['Examens blancs chronométrés', 'soon']] },
+  armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog sur manaquestexperience.com', 'go', SKIPPERLOG_URL], ['Milles et navigations validés comme références de capitaine', 'soon']] },
+  yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur, sur nos plans d\u2019eau de la côte belge.', items: [['Catamaran de sport type Nacra 500 : parcours standard de 3 tours, multijoueur', 'soon'], ['Char à voile type C1 sur la plage de La Panne', 'soon'], ['Dériveur type ILCA devant Nieuport', 'soon'], ['Classement du club et défis entre membres', 'soon']] },
   bourse: { title: 'Bourse aux bateaux', sub: 'Toutes les annonces de bateaux d\u2019occasion au même endroit, sans doublons.', items: [['Recherche par type, longueur, prix, port', 'soon'], ['Alertes sur les nouvelles annonces', 'soon']], note: 'À valider avant de construire : la plupart des sites d\u2019annonces interdisent la copie automatique de leurs pages. Il faudra passer par leurs flux ou des partenariats.' },
   feux: { title: 'Fanal bâbord', sub: 'Simulateur de feux de navigation de nuit, marques de jour et signaux sonores.', items: [['Reconnaître un navire à ses feux, de nuit', 'soon'], ['Marques de jour : boules, cônes, cylindres, losanges', 'soon'], ['Signaux sonores : manœuvre et visibilité réduite', 'soon'], ['Balisage IALA A : latérales, cardinales, danger isolé', 'soon']] },
   vhf: { title: 'Fanal tribord', sub: 'Simulateur VHF-ASN, en solo ou en classe. Accessible aux écoles et aux cours sans passer par le jeu.', items: [['Ouvrir le simulateur VHF-ASN de classe', 'go', 'vhf/']] },
 };
 
+let curSel = 'capitaine';
 function select(k) {
+  curSel = k.startsWith('boat:') ? 'capitaine' : k;
   for (const el of document.querySelectorAll('#map .hot')) el.classList.toggle('sel', el.dataset.k === k || (k === 'capitaine' && false));
   const sh = $('sheet');
-  if (k.startsWith('boat:')) { boat = k.slice(5); store.set('manasail.boat', boat); renderCatways(); select('capitaine'); return; }
+  if (k.startsWith('boat:')) { boat = k.slice(5); store.set('manasail.boat', boat); saveProfile(); renderCatways(); select('capitaine'); return; }
   if (k === 'capitaine') {
     const b = BOATS.find(x => x.id === boat), list = exFor(boat), p = prog();
     const doneAll = Object.keys(p).length, pts = points();
-    sh.innerHTML = '<h2>Le capitaine</h2><p class="sub">Votre profil, vos références et votre flottille. On ne change d\u2019embarcation qu\u2019ici, au ponton.</p>' +
+    sh.innerHTML = '<h2>Le capitaine</h2><p class="sub">Votre profil, vos références et votre flottille. On ne change d\u2019embarcation qu\u2019ici, au ponton.</p>' + accountHtml() +
       '<div class="field"><label for="nick">Surnom de capitaine</label><input id="nick" maxlength="24" value="' + esc(prof.name) + '" placeholder="ex. Capt\u2019n Gilles"></div>' +
       '<div class="stats"><div><b>' + pts + '</b><span>points</span></div><div><b>' + esc(grade(pts)) + '</b><span>grade</span></div><div><b>' + doneAll + '</b><span>exercices réussis</span></div></div>' +
       '<b>Embarcation active</b><div class="fleet">' + BOATS.map(x => '<button data-b="' + x.id + '" aria-pressed="' + (x.id === boat) + '">' + esc(x.name) + '<small>' + esc(x.note) + '</small></button>').join('') + '</div>' +
@@ -254,15 +322,16 @@ function select(k) {
         const r = p[e.id];
         const tag = r ? '<span class="tag done">' + '★'.repeat(r.stars || 0) + ' ' + r.best + '</span>' : e.soon ? '<span class="tag soon">bientôt</span>' : '<a class="play" href="' + e.href + '">Lancer</a>';
         return '<li><b>' + esc(e.name) + '</b>' + tag + '<small>' + (e.common ? '<span class="tag common">commun à toutes les embarcations · validé une fois</span> ' : '') + esc(e.note || '') + '</small></li>';
-      }).join('') + '</ul><p class="note">Connexion avec un compte ManaSail à venir. Pour l\u2019instant, la progression reste sur cet appareil.</p>';
-    $('nick').oninput = e => { prof.name = e.target.value; store.set('manasail.profile', prof); renderCapt(); };
-    for (const bt of sh.querySelectorAll('[data-b]')) bt.onclick = () => { boat = bt.dataset.b; store.set('manasail.boat', boat); renderCatways(); select('capitaine'); };
+      }).join('') + '</ul>' + (user ? '' : '<p class="note">Sans compte, la progression reste sur cet appareil.</p>');
+    bindAccount();
+    $('nick').oninput = e => { prof.name = e.target.value; store.set('manasail.profile', prof); renderCapt(); saveProfile(); };
+    for (const bt of sh.querySelectorAll('[data-b]')) bt.onclick = () => { boat = bt.dataset.b; store.set('manasail.boat', boat); saveProfile(); renderCatways(); select('capitaine'); };
     for (const el of document.querySelectorAll('#map .hot')) el.classList.toggle('sel', el.dataset.k === 'capitaine' || el.dataset.k === 'boat:' + boat);
     return;
   }
   const pl = PLACES[k]; if (!pl) return;
   sh.innerHTML = '<h2>' + esc(pl.title) + '</h2><p class="sub">' + esc(pl.sub) + '</p><ul class="items">' +
-    pl.items.map(([t, st, href]) => '<li><b>' + esc(t) + '</b>' + (st === 'go' ? '<a class="play" href="' + href + '">Ouvrir</a>' : '<span class="tag soon">bientôt</span>') + '</li>').join('') + '</ul>' +
+    pl.items.map(([t, st, href]) => '<li><b>' + esc(t) + '</b>' + (st === 'go' ? '<a class="play" href="' + href + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>Ouvrir</a>' : '<span class="tag soon">bientôt</span>') + '</li>').join('') + '</ul>' +
     (pl.note ? '<p class="note">' + esc(pl.note) + '</p>' : '');
 }
 

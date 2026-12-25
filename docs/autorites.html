@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Bureau des autorités</title>
+<meta name="claude:search" content="Cours et quiz du balisage maritime IALA région A pour les brevets et permis bateau belges et français : marques latérales, chenal préféré, cardinales, danger isolé, eaux saines, marque spéciale et bouée d'épave, avec leurs couleurs, voyants et rythmes de feux animés. Bureau des autorités de la plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un bureau officiel bien tenu : précis, calme, sans jargon inutile.
+   IDEA: la planche de balisage affichée au mur de l'école de voile, devenue vivante.
+   PICTURE: les bouées dessinées à leurs vraies couleurs, voyant en tête, feu qui clignote à son rythme réel.
+   COLOUR and TYPE: papier clair, encre bleu nuit, couleurs réglementaires des marques ; Barlow et Barlow Condensed.
+   LAYOUT: bandeau du bureau, sommaire des chapitres, puis la planche de cours ou le quiz. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ec,#12191d);--card:light-dark(#fffdf8,#1a242a);--ink:light-dark(#14232c,#e9f0f2);--quiet:light-dark(#566a74,#9fb2ba);--line:light-dark(#e2dccb,#2c3b43);--pink:#c2187a;--teal:#0a8f8f;--water:light-dark(#bfe0ea,#1d4655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar a.back{color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar h1{font:700 26px/1 'Barlow Condensed';margin:0}
+.bar h1 small{display:block;font:500 13px Barlow;color:var(--quiet);margin-top:3px}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:18px max(3vw,14px) 40px;max-width:1240px;margin:0 auto}
+.toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
+.toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
+.toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
+.toc span.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
+@media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
+.hero p{max-width:66ch;color:var(--quiet);margin:0 0 14px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:760px}
+.rule b{color:var(--pink)}
+.tabs{display:flex;gap:6px;margin:6px 0 16px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="bar">
+  <a class="back" href="index.html">← Port</a>
+  <h1>Bureau des autorités<small>Règlements et matière des examens</small></h1>
+</header>
+<div class="main">
+  <nav class="toc" aria-label="Chapitres">
+    <b>Chapitres</b>
+    <span class="on">Balisage IALA région A <em id="tocScore">à faire</em></span>
+    <span>Règles de barre et de route <em>bientôt</em></span>
+    <span>Feux et marques des navires <em>bientôt</em></span>
+    <span>Signaux sonores <em>bientôt</em></span>
+    <span>Brevet restreint et général (BE) <em>bientôt</em></span>
+    <span>Permis côtier et hauturier (FR) <em>bientôt</em></span>
+    <span>VHF, SRC et CRR <em>bientôt</em></span>
+    <span>Examens blancs <em>bientôt</em></span>
+  </nav>
+  <section>
+    <div class="hero">
+      <h2>Balisage IALA région A</h2>
+      <p>Le système de balisage utilisé en Europe, en Afrique, dans la plus grande partie de l'Asie et en Océanie. Matière commune au brevet belge et au permis français.</p>
+    </div>
+    <div class="rule">La règle d'or des marques latérales : <b>en venant du large</b>, vers le port ou en remontant un chenal, on laisse le <b>rouge à bâbord</b> et le <b>vert à tribord</b>. Les cardinales, elles, indiquent de quel côté se trouvent les eaux saines : on passe <b>du côté nommé</b> (au nord d'une cardinale nord).</div>
+    <div class="tabs"><button id="tLearn" aria-pressed="true">Cours</button><button id="tQuiz" aria-pressed="false">Quiz noté</button></div>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.mark{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.mark svg{width:96px;height:150px;background:linear-gradient(var(--card) 70%,var(--water) 70%);border-radius:10px}
+.mark h3{margin:0 0 4px;font:700 19px/1.15 'Barlow Condensed'}
+.mark p{margin:0 0 6px;font-size:14.5px}
+.mark .lt{font-size:13.5px;color:var(--quiet)}
+.mark .lt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pass{font-size:13.5px;background:color-mix(in srgb,var(--teal) 12%,transparent);border-radius:8px;padding:5px 8px}
+</style>
+    <div id="learn"><div class="grid" id="grid"></div></div>
+<style>
+.quiz{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:start;max-width:860px}
+.quiz .pic{display:grid;place-items:center;gap:6px}
+.quiz .pic svg{width:150px;height:234px;background:linear-gradient(var(--card) 70%,var(--water) 70%);border-radius:12px}
+.quiz .pic.night svg{background:#0b1418}
+.qhead{display:flex;justify-content:space-between;color:var(--quiet);font-size:14px;margin-bottom:6px}
+.quiz h3{margin:0 0 12px;font:700 24px/1.15 'Barlow Condensed'}
+.opts{display:grid;gap:8px}
+.opts button{background:color-mix(in srgb,var(--ink) 6%,var(--card));color:var(--ink);text-align:left;font-weight:600;border:1px solid var(--line);min-height:50px}
+.opts button.ok{background:#d7f0e2;border-color:#2f9e5b;color:#16502f}
+.opts button.ko{background:#f8dcd8;border-color:#d1392b;color:#6e1a12}
+.why{margin-top:10px;font-size:14.5px;min-height:1.5em}
+.next{margin-top:12px;background:var(--pink);color:#fff;font-weight:700}
+.result{text-align:center;max-width:560px}
+.result .big{font:700 64px/1 'Barlow Condensed'}
+.result .stars{font-size:40px;color:#d99a12;letter-spacing:4px}
+@media (max-width:640px){.quiz{grid-template-columns:1fr}.quiz .pic svg{width:120px;height:188px}}
+</style>
+    <div id="quizBox" hidden></div>
+  </section>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const C = { red: '#d1392b', green: '#2f9e5b', black: '#1b1b1b', yellow: '#f2c230', white: '#f7f7f7', blue: '#1f5fa8' };
+const LC = { R: '#ff4b3e', G: '#4dff7c', W: '#ffffff', Y: '#ffd23a', B: '#4aa3ff' };
+// rythme : liste de [couleur ou null, durée en s] répétée
+const Q = (n, col = 'W') => Array.from({ length: n }, () => [[col, 0.3], [null, 0.7]]).flat();
+const MARKS = [
+  { id: 'bd', name: 'Latérale bâbord', bands: ['red'], top: 'can', topCol: 'red', light: 'Fl R 4 s', seq: [['R', 0.5], [null, 3.5]],
+    say: 'Rouge, voyant cylindrique rouge.', pass: 'En venant du large : à laisser à bâbord.' },
+  { id: 'td', name: 'Latérale tribord', bands: ['green'], top: 'coneUp', topCol: 'green', light: 'Fl G 4 s', seq: [['G', 0.5], [null, 3.5]],
+    say: 'Verte, voyant conique vert, pointe en haut.', pass: 'En venant du large : à laisser à tribord.' },
+  { id: 'cpt', name: 'Chenal principal à tribord', bands: ['red', 'green', 'red'], top: 'can', topCol: 'red', light: 'Fl (2+1) R 10 s', seq: [['R', 0.5], [null, 0.5], ['R', 0.5], [null, 1.5], ['R', 0.5], [null, 6.5]],
+    say: 'Bifurcation : rouge avec une large bande verte, voyant cylindrique.', pass: 'Le chenal principal continue à tribord : on la laisse à bâbord pour le suivre.' },
+  { id: 'cpb', name: 'Chenal principal à bâbord', bands: ['green', 'red', 'green'], top: 'coneUp', topCol: 'green', light: 'Fl (2+1) G 10 s', seq: [['G', 0.5], [null, 0.5], ['G', 0.5], [null, 1.5], ['G', 0.5], [null, 6.5]],
+    say: 'Bifurcation : verte avec une large bande rouge, voyant conique.', pass: 'Le chenal principal continue à bâbord : on la laisse à tribord pour le suivre.' },
+  { id: 'N', name: 'Cardinale nord', bands: ['black', 'yellow'], top: 'N', topCol: 'black', light: 'Q (blanc continu)', seq: Q(6),
+    say: 'Noire en haut, jaune en bas. Deux cônes noirs pointes en haut.', pass: 'Les eaux saines sont au nord : passer au nord.' },
+  { id: 'E', name: 'Cardinale est', bands: ['black', 'yellow', 'black'], top: 'E', topCol: 'black', light: 'Q (3) 10 s', seq: [...Q(3), [null, 7]],
+    say: 'Noire, bande jaune au milieu. Deux cônes opposés par la base.', pass: 'Les eaux saines sont à l\u2019est : passer à l\u2019est.' },
+  { id: 'S', name: 'Cardinale sud', bands: ['yellow', 'black'], top: 'S', topCol: 'black', light: 'Q (6) + LFl 15 s', seq: [...Q(6), ['W', 2], [null, 7]],
+    say: 'Jaune en haut, noire en bas. Deux cônes noirs pointes en bas.', pass: 'Les eaux saines sont au sud : passer au sud.' },
+  { id: 'W', name: 'Cardinale ouest', bands: ['yellow', 'black', 'yellow'], top: 'W', topCol: 'black', light: 'Q (9) 15 s', seq: [...Q(9), [null, 6]],
+    say: 'Jaune, bande noire au milieu. Deux cônes opposés par la pointe.', pass: 'Les eaux saines sont à l\u2019ouest : passer à l\u2019ouest.' },
+  { id: 'di', name: 'Danger isolé', bands: ['black', 'red', 'black'], top: 'spheres2', topCol: 'black', light: 'Fl (2) 5 s', seq: [['W', 0.5], [null, 0.5], ['W', 0.5], [null, 3.5]],
+    say: 'Noire avec une ou plusieurs larges bandes rouges. Deux sphères noires.', pass: 'Danger de faible étendue, entouré d\u2019eaux saines : passer au large.' },
+  { id: 'es', name: 'Eaux saines', bands: 'stripes', top: 'sphere', topCol: 'red', light: 'LFl 10 s (ou Iso, Oc, Mo (A))', seq: [['W', 2], [null, 8]],
+    say: 'Bandes verticales rouges et blanches. Une sphère rouge.', pass: 'Eaux navigables tout autour : axe de chenal, atterrissage.' },
+  { id: 'sp', name: 'Marque spéciale', bands: ['yellow'], top: 'X', topCol: 'yellow', light: 'Fl Y 5 s', seq: [['Y', 0.5], [null, 4.5]],
+    say: 'Jaune, voyant en croix de Saint-André jaune.', pass: 'Zone ou ouvrage particulier (zone de baignade, câble, mouillage…) : voir la carte.' },
+  { id: 'ep', name: 'Épave nouvelle', bands: 'blueyellow', top: 'cross', topCol: 'yellow', light: 'Bu/Y alternés 3 s', seq: [['B', 1], [null, 0.5], ['Y', 1], [null, 0.5]],
+    say: 'Bandes verticales bleues et jaunes. Croix droite jaune.', pass: 'Danger nouveau, pas encore porté sur les cartes : s\u2019en écarter largement.' },
+];
+
+// ---------- dessin d'une bouée ----------
+function buoy(m, opts = {}) {
+  const W = 96, H = 150, bx = 30, bw = 36, by = 52, bh = 60; let s = '';
+  const night = opts.night;
+  if (!night) {
+    // corps : couleurs en bandes horizontales ou verticales
+    s += '<clipPath id="c' + m.id + (opts.k || '') + '"><path d="M' + bx + ' ' + (by + bh) + 'L' + (bx + 4) + ' ' + by + 'H' + (bx + bw - 4) + 'L' + (bx + bw) + ' ' + (by + bh) + 'Z"/></clipPath>';
+    let fill = '';
+    if (m.bands === 'stripes' || m.bands === 'blueyellow') {
+      const cols = m.bands === 'stripes' ? ['red', 'white'] : ['blue', 'yellow'];
+      for (let i = 0; i < 6; i++) fill += '<rect x="' + (bx + i * bw / 6) + '" y="' + by + '" width="' + (bw / 6 + 0.5) + '" height="' + bh + '" fill="' + C[cols[i % 2]] + '"/>';
+    } else {
+      const n = m.bands.length, hh = bh / n;
+      // bande du milieu plus large pour les bifurcations et le danger isolé
+      m.bands.forEach((c, i) => fill += '<rect x="' + bx + '" y="' + (by + i * hh) + '" width="' + bw + '" height="' + (hh + 0.5) + '" fill="' + C[c] + '"/>');
+    }
+    s += '<g clip-path="url(#c' + m.id + (opts.k || '') + ')">' + fill + '</g>';
+    s += '<path d="M' + bx + ' ' + (by + bh) + 'L' + (bx + 4) + ' ' + by + 'H' + (bx + bw - 4) + 'L' + (bx + bw) + ' ' + (by + bh) + 'Z" fill="none" stroke="#333" stroke-width="1"/>';
+    s += '<rect x="' + (bx - 6) + '" y="' + (by + bh) + '" width="' + (bw + 12) + '" height="9" rx="3" fill="' + C[(Array.isArray(m.bands) ? m.bands[m.bands.length - 1] : 'red')] + '" stroke="#333" stroke-width="1"/>';
+    // mât et voyant
+    const mx = bx + bw / 2; s += '<path d="M' + mx + ' ' + by + 'V' + (by - 20) + '" stroke="#333" stroke-width="2"/>';
+    const tc = C[m.topCol], y0 = by - 22;
+    const cone = (y, up) => up ? '<path d="M' + (mx - 8) + ' ' + y + 'L' + mx + ' ' + (y - 13) + 'L' + (mx + 8) + ' ' + y + 'Z" fill="' + tc + '"/>' : '<path d="M' + (mx - 8) + ' ' + (y - 13) + 'L' + mx + ' ' + y + 'L' + (mx + 8) + ' ' + (y - 13) + 'Z" fill="' + tc + '"/>';
+    switch (m.top) {
+      case 'can': s += '<rect x="' + (mx - 7) + '" y="' + (y0 - 14) + '" width="14" height="14" fill="' + tc + '"/>'; break;
+      case 'coneUp': s += cone(y0, true); break;
+      case 'N': s += cone(y0, true) + cone(y0 - 15, true); break;
+      case 'S': s += cone(y0, false) + cone(y0 - 15, false); break;
+      case 'E': s += cone(y0, false) + cone(y0 - 15, true); break;
+      case 'W': s += cone(y0, true) + cone(y0 - 15, false); break;
+      case 'spheres2': s += '<circle cx="' + mx + '" cy="' + (y0 - 6) + '" r="6" fill="' + tc + '"/><circle cx="' + mx + '" cy="' + (y0 - 20) + '" r="6" fill="' + tc + '"/>'; break;
+      case 'sphere': s += '<circle cx="' + mx + '" cy="' + (y0 - 7) + '" r="7" fill="' + tc + '"/>'; break;
+      case 'X': s += '<path d="M' + (mx - 7) + ' ' + (y0 - 15) + 'L' + (mx + 7) + ' ' + (y0 - 1) + 'M' + (mx + 7) + ' ' + (y0 - 15) + 'L' + (mx - 7) + ' ' + (y0 - 1) + '" stroke="' + tc + '" stroke-width="4" stroke-linecap="round"/>'; break;
+      case 'cross': s += '<path d="M' + mx + ' ' + (y0 - 16) + 'V' + y0 + 'M' + (mx - 7) + ' ' + (y0 - 8) + 'H' + (mx + 7) + '" stroke="' + tc + '" stroke-width="4" stroke-linecap="round"/>'; break;
+    }
+  }
+  // feu (animé selon le rythme)
+  const ly = night ? H / 2 : by - 6;
+  s += '<circle class="lamp" data-m="' + m.id + '" cx="' + (W / 2 + (night ? 0 : 0)) + '" cy="' + (night ? ly : by - 8) + '" r="' + (night ? 12 : 4.5) + '" fill="#000" opacity="' + (night ? 1 : 0) + '"/>';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (night ? 'Feu de nuit' : m.name) + '">' + s + '</svg>';
+}
+// animation des feux : chaque lampe suit le rythme de sa marque
+function lampState(m, t) {
+  const total = m.seq.reduce((a, x) => a + x[1], 0); let u = t % total;
+  for (const [c, d] of m.seq) { if (u < d) return c; u -= d; }
+  return null;
+}
+function animate() {
+  const t = performance.now() / 1000;
+  for (const el of document.querySelectorAll('.lamp')) {
+    const m = MARKS.find(x => x.id === el.dataset.m); if (!m) continue;
+    const c = lampState(m, t), night = el.getAttribute('r') === '12';
+    el.setAttribute('fill', c ? LC[c] : (night ? '#0b1418' : '#000'));
+    el.setAttribute('opacity', c ? 1 : night ? 1 : 0);
+    el.style.filter = c ? 'drop-shadow(0 0 ' + (night ? 10 : 4) + 'px ' + LC[c] + ')' : 'none';
+  }
+  requestAnimationFrame(animate);
+}
+
+// ---------- cours ----------
+$('grid').innerHTML = MARKS.map(m => '<article class="mark">' + buoy(m) + '<div><h3>' + m.name + '</h3><p>' + m.say + '</p><p class="lt">Feu : <b>' + m.light + '</b></p><div class="pass">' + m.pass + '</div></div></article>').join('');
+
+// ---------- quiz ----------
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+let qs = [], qi = 0, good = 0, answered = false;
+function makeQuiz() {
+  const out = [], pool = shuffle(MARKS);
+  for (let i = 0; i < 10; i++) {
+    const m = pool[i % pool.length], kind = i % 3;
+    if (kind === 0) out.push({ m, ask: 'Quelle est cette marque ?', ans: m.name, opts: shuffle([m.name, ...shuffle(MARKS.filter(x => x !== m)).slice(0, 3).map(x => x.name)]), why: m.say });
+    else if (kind === 1) out.push({ m, ask: 'Que faites-vous avec cette marque ?', ans: m.pass, opts: shuffle([m.pass, ...shuffle(MARKS.filter(x => x !== m && x.pass !== m.pass)).slice(0, 3).map(x => x.pass)]), why: m.name + ' : ' + m.pass });
+    else out.push({ m, night: true, ask: 'De nuit, vous voyez ce feu. Quelle marque ?', ans: m.name, opts: shuffle([m.name, ...shuffle(MARKS.filter(x => x !== m)).slice(0, 3).map(x => x.name)]), why: m.name + ' : ' + m.light + '.' });
+  }
+  return out;
+}
+function showQ() {
+  const q = qs[qi]; answered = false;
+  $('quizBox').innerHTML = '<div class="quiz"><div class="pic' + (q.night ? ' night' : '') + '">' + buoy(q.m, { night: q.night, k: 'q' }) + (q.night ? '<span style="font-size:13px;color:var(--quiet)">Observez le rythme</span>' : '') + '</div><div><div class="qhead"><span>Question ' + (qi + 1) + ' sur ' + qs.length + '</span><span>' + good + ' bonne' + (good > 1 ? 's' : '') + '</span></div><h3>' + q.ask + '</h3><div class="opts">' +
+    q.opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div><div class="why" id="why"></div></div></div>';
+  for (const b of $('quizBox').querySelectorAll('.opts button')) b.onclick = () => {
+    if (answered) return; answered = true;
+    const ok = q.opts[+b.dataset.i] === q.ans; if (ok) good++;
+    for (const x of $('quizBox').querySelectorAll('.opts button')) { if (q.opts[+x.dataset.i] === q.ans) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }
+    $('why').textContent = (ok ? 'Exact. ' : 'Non. ') + q.why;
+    const nb = document.createElement('button'); nb.className = 'next'; nb.textContent = qi + 1 < qs.length ? 'Question suivante' : 'Voir le résultat'; nb.onclick = () => { qi++; qi < qs.length ? showQ() : result(); };
+    $('why').after(nb);
+  };
+}
+function result() {
+  const score = good * 10, st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['iala-a'] || {}; if (!o.best || score > o.best) p['iala-a'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('quizBox').innerHTML = '<div class="quiz result" style="display:block;margin:auto"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + score + '</div><p>' + good + ' bonne' + (good > 1 ? 's' : '') + ' réponse' + (good > 1 ? 's' : '') + ' sur 10. ' + (st === 3 ? 'Balisage maîtrisé.' : 'Revoyez le cours, puis retentez votre chance.') + '</p><button class="next" id="again">Recommencer le quiz</button> <a class="next" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 16px;min-height:44px;background:var(--ink);color:var(--bg)" href="index.html">Retour au port</a></div>';
+  $('again').onclick = startQuiz; tocScore();
+}
+function startQuiz() { qs = makeQuiz(); qi = 0; good = 0; showQ(); }
+function setTab(quiz) { $('tLearn').setAttribute('aria-pressed', !quiz); $('tQuiz').setAttribute('aria-pressed', quiz); $('learn').hidden = quiz; $('quizBox').hidden = !quiz; if (quiz) startQuiz(); }
+$('tLearn').onclick = () => setTab(false); $('tQuiz').onclick = () => setTab(true);
+function tocScore() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['iala-a']; $('tocScore').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
+tocScore(); requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
