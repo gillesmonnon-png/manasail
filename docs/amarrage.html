@@ -61,6 +61,9 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
 #btnVhf[aria-pressed=true]{background:#5d4a12;color:#ffd36a}
 .guide{background:#fff6dc;border:1px solid #ecd9a0;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
 .guide b{display:block;color:#7a5a00;margin-bottom:2px}
+.task{cursor:pointer;transition:max-width .25s,opacity .25s}.task.min{max-width:120px;opacity:.85}.task.min #taskTxt{display:none}.task i{font-style:normal}
+.mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}.mode button{min-height:64px;border-radius:12px;border:1px solid #cfdde2;background:#f4f8f9;color:#10232c;text-align:left;padding:8px 12px;font-weight:700;line-height:1.25}.mode button small{display:block;font-weight:500;color:#4c6470;font-size:13px}.mode button[aria-pressed=true]{border-color:#c2187a;box-shadow:inset 0 0 0 2px #c2187a;background:#fff}
+@media (max-width:640px){.mode{grid-template-columns:1fr}}
 .task b{display:block;font:600 12px Barlow;color:#8fb3bf;letter-spacing:.02em;margin-bottom:2px}
 </style>
 <div class="app">
@@ -73,12 +76,14 @@ button:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
       <button id="vBoat" aria-pressed="true">Bateau</button>
     </div>
     <button class="icon toPort" hidden>Ponton</button>
+    <button class="icon" id="btnMenu">Menu</button>
+    <button class="icon" id="btnReset" hidden>Repartir</button>
     <button class="icon" id="btnVhf" aria-pressed="false">VHF</button>
-    <button class="icon" id="btnSound" aria-label="Son">Son : oui</button>
+    <button class="icon" id="btnSound" aria-label="Son">Son</button>
     <button class="icon" id="btnPause">Pause</button>
   </div>
   <div class="toast" id="toast"></div>
-  <div class="task" id="task"><b>Mission</b><span id="taskTxt">Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.</span></div>
+  <div class="task" id="task" role="button" tabindex="0" aria-label="Mission : toucher pour afficher ou replier"><b>Mission <i id="taskArr">▾</i></b><span id="taskTxt">Entrez dans le port et présentez la poupe à la place libre, entre les deux pendilles magenta.</span></div>
   <div class="vhf" id="vhf" hidden>
     <div class="vlcd"><div class="vch" id="vCh">16</div><div class="vinfo"><div class="vflags"><span id="vHi" class="on">25W</span><span id="vLo">1W</span><span id="vDw">DW</span><span id="vTx">TX</span><span id="vRx">RX</span></div><div id="vName">MANA · MMSI 205123456</div></div><div class="vmsg" id="vMsg">VEILLE CANAL 16</div></div>
     <div class="vkeys"><button id="vDown">CH ▼</button><button id="vUp">CH ▲</button><button id="v16">16/9</button><button id="vHL">H/L</button><button id="vDwB">DW</button><button id="vClose" aria-label="Replier la VHF">▾</button></div>
@@ -207,6 +212,7 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
 <div class="ov" id="brief">
   <div class="card">
     <h2>Amarrage cul à quai, à la pendille</h2>
+    <div class="mode" id="modeSel"><button data-mode="full">Exercice noté complet<small>Appel VHF, entrée au port, amarrage à la pendille</small></button><button data-mode="vhf">Appel à la capitainerie<small>VHF seule, noté, 2 minutes</small></button><button data-mode="libre">Navigation libre<small>Sans points ni mission, conditions au choix</small></button></div>
     <p class="lead">Rentrez votre catamaran de 42 pieds en marche arrière dans la place libre, tenez-le pendant que l'équipage passe les amarres arrière, puis reprenez la pendille à l'avant. Deux moteurs, une barre, et le vent qui ne vous aide pas.</p>
     <div class="grid2">
       <div>
@@ -261,7 +267,7 @@ details ol{margin:8px 0 0;padding-left:22px}details li{margin:6px 0}
         <ul class="tips" id="dTips"></ul>
       </div>
     </div>
-    <div class="go"><button class="ghost toPort" hidden>Retour au ponton</button><button class="ghost" id="btnConditions">Changer les conditions</button><button class="primary" id="btnRetry">Recommencer</button></div>
+    <div class="go"><button class="ghost toPort" hidden>Retour au ponton</button><button class="ghost" id="btnFree">Naviguer librement</button><button class="ghost" id="btnConditions">Changer les conditions</button><button class="primary" id="btnRetry">Recommencer</button></div>
   </div>
 </div>
 
@@ -575,6 +581,9 @@ function engineCmd(dt) {
   }
 }
 let coupled = false;
+// modes : 'full' (exercice noté complet), 'vhf' (appel à la capitainerie seul), 'libre' (sans points)
+let mode = (new URLSearchParams(location.search).get('mode') || '').replace(/[^a-z]/g, '');
+if (!['full', 'vhf', 'libre'].includes(mode)) mode = 'full';
 
 function newRun() {
   const st = marina.start;
@@ -582,20 +591,33 @@ function newRun() {
   env = { wind: S.windVector(cfg.wD, cfg.wS), current: S.currentVector(cfg.cD, cfg.cS), gusts: cfg.gust ? 0.35 : 0 };
   t = 0; phase = 'approach'; events = []; score = 100; trail = []; lastHit = {}; crew = null; stopped = false;
   ctrl.throttle = [0, 0]; ctrl.lever = [0, 0]; gear.fill(0); gearT.fill(0); ctrl.rudder = 0;
-  prep = ['p1', 'p2', 'p3'].map(id => $(id).checked);
+  prep = ['p1', 'p2', 'p3'].map(id => mode !== 'full' || $(id).checked);
   const prepNames = ['Pare-battages non installés', 'Amarres arrière non préparées', 'Pas d’équipier à l’avant'];
   prep.forEach((ok, i) => { if (!ok) addEvent(prepNames[i], -5); });
-  $('iScore').textContent = score;
+  $('iScore').textContent = mode === 'libre' ? 'libre' : score;
   camera = null;
   radioReset();
-  setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place (bouton VHF en haut).');
+  $('btnReset').hidden = mode !== 'libre';
+  if (mode === 'libre') setTask('Navigation libre : aucun point. Entrez, sortez, essayez les places et les moteurs. « Repartir » vous remet à l’entrée.', true);
+  else if (mode === 'vhf') setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place.');
+  else setTask('Avant de franchir l’entrée du port, appelez la capitainerie en VHF pour obtenir votre place (bouton VHF en haut).');
+  if (mode === 'vhf') vToggle(true);
   updateButtons();
 }
 function addEvent(txt, pts) {
+  if (mode === 'libre') pts = 0;
   events.push({ t, txt, pts }); score = Math.max(0, score + pts);
-  $('iScore').textContent = score;
+  $('iScore').textContent = mode === 'libre' ? 'libre' : score;
 }
-function setTask(s) { $('taskTxt').textContent = s; }
+// la mission s'affiche puis se replie seule pour libérer la vue ; on la rouvre en la touchant
+let taskTimer;
+function setTask(s, quick) {
+  $('taskTxt').textContent = s; taskMin(false);
+  clearTimeout(taskTimer); taskTimer = setTimeout(() => taskMin(true), quick ? 6000 : 9000);
+}
+function taskMin(m) { $('task').classList.toggle('min', m); $('taskArr').textContent = m ? '▸' : '▾'; }
+$('task').onclick = () => { clearTimeout(taskTimer); taskMin(!$('task').classList.contains('min')); };
+$('task').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('task').onclick(); } };
 let toastTimer;
 function toast(msg, kind = '') {
   const el = $('toast'); el.textContent = msg; el.className = 'toast on ' + kind;
@@ -693,7 +715,7 @@ function simStep(dt) {
   if (t % 0.5 < dt) { trail.push({ x: boat.x, y: boat.y }); if (trail.length > 160) trail.shift(); }
   if (!radio.entered && boat.x > marina.entranceX) {
     radio.entered = true;
-    if (radio.step < 2) { addEvent('Entrée au port sans s’être annoncé à la capitainerie', -10); toast('Vous entrez sans vous être annoncé : la capitainerie ne vous attend pas', 'bad'); beep('bad'); setTask('Entré sans place attribuée : appelez la capitainerie sur le canal 9, ou prenez la place libre entre les pendilles magenta.'); }
+    if (radio.step < 2 && mode !== 'libre') { addEvent('Entrée au port sans s’être annoncé à la capitainerie', -10); toast('Vous entrez sans vous être annoncé : la capitainerie ne vous attend pas', 'bad'); beep('bad'); setTask('Entré sans place attribuée : appelez la capitainerie sur le canal 9, ou prenez la place libre entre les pendilles magenta.'); }
   }
 
   // équipage au travail
@@ -727,6 +749,7 @@ function simStep(dt) {
 }
 
 function finish() {
+  if (mode === 'libre') { toast('Amarré. « Repartir » pour recommencer, ou « Menu » pour changer de mode', 'good'); beep('good'); audioEngines(); stopped = false; setTask('Bateau amarré. Touchez « Repartir » pour reprendre la mer.', true); return; }
   paused = true;
   const ds = S.dockState(boat, marina, env);
   const ok = ds.gap > 0.1 && ds.gap < 3 && ds.headingErr < 25;
@@ -760,6 +783,22 @@ function finish() {
   if (!tips.length) tips.push('Propre. Essayez maintenant avec rafales et bateau chargé, ou sans les aides visuelles.');
   $('dTips').innerHTML = ''; for (const s of tips) { const li = document.createElement('li'); li.textContent = s; $('dTips').append(li); }
   $('debrief').hidden = false; beep(stars >= 2 ? 'good' : 'ok'); audioEngines();
+}
+
+// fin de l'exercice « appel à la capitainerie » seul
+function finishVhf() {
+  if (mode !== 'vhf' || paused) return;
+  paused = true;
+  const sc = Math.max(0, 100 - radio.err), st = radio.err ? (radio.err > 6 ? 1 : 2) : 3;
+  saveProgress('vhf-capitainerie', sc, st);
+  $('dTitle').textContent = st === 3 ? 'Appel parfait, Capt’n' : 'Place obtenue';
+  $('dStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('dScore').textContent = sc;
+  $('dSub').textContent = 'points · appel à la capitainerie, canal ' + PORT.ch; $('dBest').textContent = '';
+  $('dEvents').innerHTML = '';
+  for (const e of events) { const li = document.createElement('li'); const x = document.createElement('span'); const b = document.createElement('b'); x.textContent = e.txt; b.textContent = e.pts || '✓'; b.className = e.pts < 0 ? 'neg' : 'pos'; li.append(x, b); $('dEvents').append(li); }
+  $('dTips').innerHTML = '';
+  for (const s of ['Premier appel sur le canal du port (ici 9), pas sur le 16.', 'Nom du bateau, longueur, largeur, tirant d’eau, durée du séjour.', 'Collationnez toujours la place attribuée.', 'Pour enchaîner avec la manœuvre : « Changer les conditions », puis « Exercice noté complet ».']) { const li = document.createElement('li'); li.textContent = s; $('dTips').append(li); }
+  $('debrief').hidden = false; beep('good'); audioEngines();
 }
 
 // ---------- Boutons d'équipage ----------
@@ -1093,7 +1132,7 @@ addEventListener('keydown', e => {
 function setView(v) { view = v; $('vMap').setAttribute('aria-pressed', v === 'map'); $('vBoat').setAttribute('aria-pressed', v === 'boat'); }
 $('vMap').onclick = () => setView('map'); $('vBoat').onclick = () => setView('boat');
 $('btnPause').onclick = () => { if (!boat || !$('brief').hidden) return; paused = !paused; $('btnPause').textContent = paused ? 'Reprendre' : 'Pause'; audioEngines(); };
-$('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent = 'Son : ' + (audio.on ? 'oui' : 'non'); if (audio.on) audioStart(); audioEngines(); };
+$('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent = audio.on ? 'Son' : 'Muet'; if (audio.on) audioStart(); audioEngines(); };
 
 // ---------- VHF de bord (exercice en solo) ----------
 const BOAT = { name: 'MANA', mmsi: '205123456', call: 'ORMN4' };
@@ -1176,6 +1215,7 @@ function composer() {
       if (txt === st.good) {
         radio.step++; answer(st.reply, PORT.ch);
         if (radio.step === 2) setTimeout(() => setTask('Place C 14 attribuée : cul à quai à la pendille, première place libre à bâbord en entrant. Collationnez, puis entrez au port.'), 2000);
+        if (radio.step === 3 && mode === 'vhf') setTimeout(finishVhf, 4200);
         if (radio.step === 3) { addEvent('Arrivée annoncée en VHF, place attribuée et collationnée', 0); setTimeout(() => setTask('Entrez dans le port et présentez la poupe à la place C 14, entre les deux pendilles magenta.'), 2500); }
       } else {
         radio.err += 3; addEvent('Message radio incomplet : « ' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + ' »', -3);
@@ -1203,6 +1243,8 @@ for (const el of document.querySelectorAll('.toPort')) { el.hidden = !onSite; el
 // ---------- Briefing ----------
 const SCN = () => SCENARIOS.find(s => s.id === cfg.id) || { name: 'Conditions libres' };
 function renderBrief() {
+  for (const b of $('modeSel').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  $('btnGo').textContent = mode === 'libre' ? 'Naviguer' : mode === 'vhf' ? 'Prendre la VHF' : 'Larguer les amarres';
   const list = $('scnList'); list.innerHTML = '';
   for (const sc of SCENARIOS) {
     const b = document.createElement('button'); b.setAttribute('aria-pressed', cfg.id === sc.id);
@@ -1221,12 +1263,16 @@ $('tLoad').onclick = () => { cfg.loaded = !cfg.loaded; renderBrief(); };
 $('tHelp').onclick = () => { cfg.help = !cfg.help; renderBrief(); };
 function start() {
   try { localStorage.setItem('manasail.cfg', JSON.stringify(cfg)); } catch (e) {}
-  $('scnName').textContent = 'Amarrage à la pendille · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
+  $('scnName').textContent = (mode === 'libre' ? 'Navigation libre' : mode === 'vhf' ? 'Appel à la capitainerie' : 'Amarrage à la pendille') + ' · ' + SCN().name + (cfg.loaded ? ' · chargé' : '');
   newRun(); setRudder(0); renderThrottles();
   $('brief').hidden = true; $('debrief').hidden = true; paused = false; $('btnPause').textContent = 'Pause';
   audioStart(); audioEngines();
 }
 $('btnGo').onclick = start;
+for (const b of $('modeSel').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; history.replaceState(null, '', '?mode=' + mode); renderBrief(); };
+$('btnMenu').onclick = () => { paused = true; $('debrief').hidden = true; $('brief').hidden = false; renderBrief(); audioEngines(); };
+$('btnReset').onclick = () => { newRun(); setRudder(0); renderThrottles(); paused = false; audioEngines(); };
+$('btnFree').onclick = () => { mode = 'libre'; history.replaceState(null, '', '?mode=libre'); start(); };
 $('btnRetry').onclick = start;
 $('btnConditions').onclick = () => { $('debrief').hidden = true; $('brief').hidden = false; renderBrief(); };
 

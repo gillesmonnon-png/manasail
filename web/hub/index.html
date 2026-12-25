@@ -180,11 +180,12 @@ const BOATS = [
 ];
 // common : exercice commun à toutes les embarcations, validé une seule fois
 const EX = [
-  { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html', note: 'Canal du port, demande de place, collationnement' },
+  { id: 'libre-cata', name: 'Navigation libre au port, sans points', boats: ['cata'], practice: true, href: 'amarrage.html?mode=libre', note: 'Prendre en main les deux moteurs, conditions au choix' },
+  { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html?mode=vhf', note: 'Canal du port, demande de place, collationnement' },
   { id: 'iala-a', name: 'Balisage IALA région A', boats: '*', common: true, href: 'autorites.html', note: 'Bureau des autorités : latérales, cardinales, dangers' },
   { id: 'colreg', name: 'Règles de barre et de route', boats: '*', common: true, href: 'autorites.html#colreg', note: 'Bureau des autorités : 12 mises en situation' },
   { id: 'clearance', name: 'Clearance Ramsgate → Ostende', boats: '*', common: true, href: 'douanes.html', note: 'Poste des douanes : 7 décisions' },
-  { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, soon: true, note: 'Au fanal bâbord' },
+  { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, href: 'feux.html', note: 'Au fanal bâbord : de nuit, de jour et dans la brume' },
   { id: 'hom-theorie', name: 'Homme à la mer : protocole', boats: '*', common: true, soon: true, note: 'Alerte, vigie, bouée, MOB, VHF' },
   { id: 'amarrage-pendille', name: 'Amarrage cul à quai à la pendille', boats: ['cata'], href: 'amarrage.html', note: 'Deux moteurs, vent, courant' },
   { id: 'amarrage-longside', name: 'Amarrage long-side', boats: ['cata', 'roue', 'franche', 'horsbord'], soon: true },
@@ -200,6 +201,7 @@ const EX = [
   { id: 'hb-accostage', name: 'Accostage et départ de quai', boats: ['horsbord'], soon: true },
 ];
 const exFor = id => EX.filter(e => e.boats === '*' || e.boats.includes(id));
+const scored = id => exFor(id).filter(e => !e.practice);
 
 // ---------- progression (écrite par les exercices) ----------
 const prog = () => store.get('manasail.progress', {});
@@ -218,8 +220,8 @@ function renderCapt() {
 function renderCatways() {
   const g = $('catways'); let h = '';
   for (const b of BOATS) {
-    const list = exFor(b.id).filter(e => !e.soon), done = list.filter(e => prog()[e.id]).length, all = exFor(b.id).length;
-    const frac = all ? exFor(b.id).filter(e => prog()[e.id]).length / all : 0, R = 18, C = 2 * Math.PI * R;
+    const all = scored(b.id).length;
+    const frac = all ? scored(b.id).filter(e => prog()[e.id]).length / all : 0, R = 18, C = 2 * Math.PI * R;
     const sel = b.id === boat;
     h += '<g class="hot' + (sel ? ' sel' : '') + '" data-k="boat:' + b.id + '" tabindex="0" role="button" aria-label="Catway ' + esc(b.name + ' ' + b.note) + '">' +
       '<rect x="' + (b.x - 9) + '" y="246" width="18" height="104" fill="url(#planks)"/>' +
@@ -267,7 +269,7 @@ let saveT;
 function saveProfile() { if (!sb || !user) return; clearTimeout(saveT); saveT = setTimeout(() => sb.from('manasail_profiles').upsert({ user_id: user.id, nickname: prof.name || null, boat, updated_at: new Date().toISOString() }), 600); }
 function accountHtml() {
   if (!sb) return '<p class="note">Connexion indisponible pour le moment : la progression reste sur cet appareil.</p>';
-  if (user) return '<div class="acct"><span>Connecté : <b>' + esc(user.email) + '</b></span><button class="ghostb" id="logout">Se déconnecter</button></div>';
+  if (user) return '<div class="acct"><span>Compte : <b>' + esc(user.email) + '</b><br><small>Progression sauvegardée en ligne</small></span><button class="ghostb" id="logout">Se déconnecter</button></div>';
   const su = authMode === 'signup';
   return '<form class="acct-form" id="authForm"><div class="seg2"><button type="button" data-m="signup" aria-pressed="' + su + '">Créer un compte</button><button type="button" data-m="login" aria-pressed="' + !su + '">Se connecter</button></div>' +
     '<label>E-mail<input type="email" id="aMail" autocomplete="email" required></label>' +
@@ -287,24 +289,29 @@ function bindAccount() {
         const r = authMode === 'signup' ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
         if (r.error) authMsg = r.error.message.includes('Invalid login') ? 'E-mail ou mot de passe incorrect.' : r.error.message.includes('already registered') ? 'Ce compte existe déjà : connectez-vous.' : 'Erreur : ' + r.error.message;
         else if (!r.data.session) authMsg = 'Compte créé. Confirmez votre adresse depuis l\u2019e-mail reçu, puis connectez-vous.';
-        else authMsg = '';
+        else { authMsg = ''; user = r.data.session.user; setTimeout(syncFromServer, 0); }
       } catch (err) { authMsg = 'Pas de connexion au serveur, réessayez.'; }
       btn.disabled = false; select('capitaine');
     };
   }
   const lo = $('logout'); if (lo) lo.onclick = async () => { await sb.auth.signOut(); };
 }
-if (sb) sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id; user = session ? session.user : null; if (user && user.id !== was) syncFromServer(); else if (!user) { renderCapt(); if (curSel === 'capitaine') select('capitaine'); } });
+// Pas d'appel Supabase « attendu » dans ce rappel (verrou interne de supabase-js) : on affiche tout de suite, on synchronise juste après.
+if (sb) sb.auth.onAuthStateChange((ev, session) => {
+  const was = user && user.id; user = session ? session.user : null;
+  renderCapt(); if (curSel === 'capitaine') select('capitaine');
+  if (user && user.id !== was) setTimeout(syncFromServer, 0);
+});
 
 // ---------- fiches des lieux ----------
 const PLACES = {
-  capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port. Accès libre.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html']] },
+  capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port. Accès libre.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html?mode=vhf', 'free']] },
   douanes: { title: 'Poste des douanes', sub: 'Ce qu\u2019il faut faire et déclarer pour sa clearance.', items: [['Clearance : ports d\u2019entrée BE et FR, pavillon Q, EES, franchises, papiers du bord', 'go', 'douanes.html', 'free'], ['Traversée Ramsgate \u2192 Ostende : 7 décisions', 'go', 'douanes.html', 'paid'], ['Fiches par pays de destination', 'soon']] },
   autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Balisage IALA région A : cours', 'go', 'autorites.html', 'free'], ['Balisage IALA région A : quiz noté', 'go', 'autorites.html', 'paid'], ['Règles de barre et de route (COLREG / RIPAM) : cours', 'go', 'autorites.html#colreg', 'free'], ['Règles de barre et de route : 12 mises en situation', 'go', 'autorites.html#colreg', 'paid'], ['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Examens blancs chronométrés', 'soon']] },
   armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog', 'go', SKIPPERLOG_URL, 'paid'], ['Boîte noire en cas de litige : extraction des données à la demande de l\u2019assureur', 'soon'], ['Milles et navigations validés comme références de capitaine', 'soon']] },
   yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur, sur nos plans d\u2019eau de la côte belge.', items: [['Dériveur type ILCA devant Nieuport', 'soon', '', 'free'], ['Catamaran de sport type Nacra 500 : parcours standard de 3 tours, multijoueur', 'soon', '', 'paid'], ['Char à voile type C1 sur la plage de La Panne', 'soon', '', 'paid'], ['Classement du club et défis entre membres', 'soon']] },
   bourse: { title: 'Bourse aux bateaux', sub: 'Toutes les annonces de bateaux d\u2019occasion au même endroit, sans doublons.', items: [['Recherche par type, longueur, prix, port', 'soon'], ['Alertes sur les nouvelles annonces', 'soon']], note: 'À valider avant de construire : la plupart des sites d\u2019annonces interdisent la copie automatique de leurs pages. Il faudra passer par leurs flux ou des partenariats.' },
-  feux: { title: 'Fanal bâbord', sub: 'Simulateur de feux de navigation de nuit, marques de jour et signaux sonores.', items: [['Reconnaître un navire à ses feux, de nuit', 'soon'], ['Marques de jour : boules, cônes, cylindres, losanges', 'soon'], ['Signaux sonores : manœuvre et visibilité réduite', 'soon'], ['Balisage IALA A : latérales, cardinales, danger isolé', 'soon']] },
+  feux: { title: 'Fanal bâbord', sub: 'Simulateur de feux de navigation de nuit, marques de jour et signaux sonores.', items: [['Cours : feux, marques de jour et signaux sonores', 'go', 'feux.html', 'free'], ['Simulateur de nuit : le navire tourne, reconnaissez-le', 'go', 'feux.html#sim', 'free'], ['Examen noté : nuit, jour et brume, avec les sons', 'go', 'feux.html#quiz', 'paid'], ['Balisage IALA A : latérales, cardinales, danger isolé', 'go', 'autorites.html', 'free']] },
   vhf: { title: 'Fanal tribord', sub: 'Simulateur VHF-ASN, en solo ou en classe. Accessible aux écoles et aux cours sans passer par le jeu.', items: [['Ouvrir le simulateur VHF-ASN de classe', 'go', 'vhf/']] },
 };
 
@@ -323,7 +330,7 @@ function select(k) {
       '<b>Embarcation active</b><div class="fleet">' + BOATS.map(x => '<button data-b="' + x.id + '" aria-pressed="' + (x.id === boat) + '">' + esc(x.name) + '<small>' + esc(x.note) + '</small></button>').join('') + '</div>' +
       '<b>Exercices · ' + esc(b.name + ' ' + b.note) + '</b><ul class="items" style="margin-top:8px">' + list.map(e => {
         const r = p[e.id];
-        const tag = r ? '<span class="tag done">' + '★'.repeat(r.stars || 0) + ' ' + r.best + '</span>' : e.soon ? '<span class="tag soon">bientôt</span>' : '<a class="play" href="' + e.href + '">Lancer</a>';
+        const tag = e.soon ? '<span class="tag soon">bientôt</span>' : (r ? '<span class="tag done">' + '★'.repeat(r.stars || 0) + ' ' + r.best + '</span> ' : '') + '<a class="play" href="' + e.href + '">' + (e.practice ? 'Naviguer' : r ? 'Rejouer' : 'Lancer') + '</a>';
         return '<li><b>' + esc(e.name) + '</b>' + tag + '<small>' + (e.common ? '<span class="tag common">commun à toutes les embarcations · validé une fois</span> ' : '') + esc(e.note || '') + '</small></li>';
       }).join('') + '</ul>' + (user ? '' : '<p class="note">Sans compte, la progression reste sur cet appareil.</p>');
     bindAccount();

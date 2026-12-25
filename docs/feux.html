@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Feux, marques et signaux sonores</title>
+<meta name="claude:search" content="Cours, simulateur et examen des feux de navigation, marques de jour et signaux sonores du règlement pour prévenir les abordages en mer : navire à moteur, voilier, chalutier, pêcheur, non maître de sa manœuvre, capacité de manœuvre restreinte, tirant d'eau, remorqueur, pilote, mouillage, échoué, signaux de manœuvre et de brume avec les sons. Fanal bâbord de la plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: le chef de quart qui vous apprend à lire la nuit : précis, calme.
+   IDEA: le fanal du port qui ouvre sur la mer de nuit.
+   PICTURE: des feux qui apparaissent et disparaissent quand le navire tourne, des marques dans la mâture, des sons de corne et de cloche.
+   COLOUR and TYPE: papier clair, encre bleu nuit, couleurs réglementaires des marques ; Barlow et Barlow Condensed.
+   LAYOUT: bandeau du bureau, sommaire des chapitres, puis la planche de cours ou le quiz. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ec,#12191d);--card:light-dark(#fffdf8,#1a242a);--ink:light-dark(#14232c,#e9f0f2);--quiet:light-dark(#566a74,#9fb2ba);--line:light-dark(#e2dccb,#2c3b43);--pink:#c2187a;--teal:#0a8f8f;--water:light-dark(#bfe0ea,#1d4655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar a.back{color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar h1{font:700 26px/1 'Barlow Condensed';margin:0}
+.bar h1 small{display:block;font:500 13px Barlow;color:var(--quiet);margin-top:3px}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:18px max(3vw,14px) 40px;max-width:1240px;margin:0 auto}
+.toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
+.toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
+.toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
+.toc span.on,.toc .tc.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc .tc{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card);color:var(--ink);text-align:left;min-height:44px;align-items:center}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;margin-left:6px;vertical-align:middle}.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;margin-left:6px;vertical-align:middle}
+.toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
+@media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
+.hero p{max-width:66ch;color:var(--quiet);margin:0 0 14px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:760px}
+.rule b{color:var(--pink)}
+.tabs{display:flex;gap:6px;margin:6px 0 16px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="bar">
+  <a class="back" href="index.html">← Port</a>
+  <h1>Fanal bâbord<small>Feux, marques de jour et signaux sonores</small></h1>
+</header>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:16px}
+.vc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:6px;align-content:start}
+.vc h3{margin:0;font:700 19px/1.15 'Barlow Condensed'}
+.vc .k{font-size:12.5px;color:var(--quiet);font-weight:600}
+.vc p{margin:0;font-size:14.5px}
+.views{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.views figure{margin:0;text-align:center;font-size:11.5px;color:var(--quiet)}
+.views svg,.day svg{width:100%;height:auto;border-radius:8px;display:block}
+.views svg{background:#071018}
+.day{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}
+.day svg{background:linear-gradient(#cfe6ef 70%,#8fbfd0 70%)}
+.snd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.snd button,.play{background:var(--ink);color:var(--bg);font-weight:700;min-height:40px;padding:0 12px}
+.code{font:700 15px/1 'Barlow Condensed';letter-spacing:2px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:middle}th{color:var(--quiet);font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;max-width:860px;margin-bottom:16px}
+.sim{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.sim .scr{background:#071018;border-radius:16px;overflow:hidden;position:relative}
+.sim .scr svg{width:100%;height:auto;display:block}
+.sim .scr.sday{background:linear-gradient(#cfe6ef 62%,#8fbfd0 62%)}
+.sim .scr.fog{background:#9aa6ab}
+.ctl{display:grid;gap:10px}
+.ctl label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.ctl select,.ctl input[type=range]{width:100%;min-height:40px;font:inherit}
+.seg3{display:flex;gap:4px}.seg3 button{flex:1;background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.desc{font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.quiz{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;max-width:900px}
+.quiz .pic svg{width:100%;height:auto;border-radius:12px;display:block}
+.qhead{display:flex;justify-content:space-between;color:var(--quiet);font-size:14px;margin-bottom:6px}
+.quiz h3{margin:0 0 12px;font:700 23px/1.15 'Barlow Condensed'}
+.opts{display:grid;gap:8px}
+.opts button{background:color-mix(in srgb,var(--ink) 6%,var(--card));color:var(--ink);text-align:left;font-weight:600;border:1px solid var(--line);min-height:50px}
+.opts button.ok{background:#d7f0e2;border-color:#2f9e5b;color:#16502f}.opts button.ko{background:#f8dcd8;border-color:#d1392b;color:#6e1a12}
+.why{margin-top:10px;font-size:14.5px;min-height:1.5em}
+.next{margin-top:12px;background:var(--pink);color:#fff;font-weight:700}
+.result{text-align:center;display:block;max-width:560px}.result .big{font:700 64px/1 'Barlow Condensed'}.result .stars{font-size:40px;color:#d99a12;letter-spacing:4px}
+@media (max-width:760px){.sim,.quiz{grid-template-columns:1fr}}
+</style>
+<div class="main">
+  <nav class="toc" aria-label="Chapitres">
+    <b>Chapitres</b>
+    <button class="tc on" data-ch="cours">Feux et marques des navires <em>gratuit</em></button>
+    <button class="tc" data-ch="sons">Signaux sonores <em>gratuit</em></button>
+    <button class="tc" data-ch="sim">Simulateur nuit, jour, brume <em>gratuit</em></button>
+    <button class="tc" data-ch="quiz">Examen noté <em id="tocQuiz">à faire</em></button>
+  </nav>
+  <div>
+    <section id="ch-cours">
+      <div class="hero"><h2>Feux et marques des navires</h2><p>Règles 20 à 31 du règlement pour prévenir les abordages. De nuit, chaque navire se reconnaît à ses feux ; de jour, aux marques hissées dans la mâture. Chaque fiche montre ce que vous voyez de l'avant, de son tribord, de son bâbord et de l'arrière.</p></div>
+      <div class="rule">Les secteurs : feu de mât blanc sur <b>225°</b> vers l'avant, feux de côté <b>rouge à bâbord, vert à tribord</b> sur 112,5° chacun, feu de poupe blanc sur <b>135°</b> vers l'arrière. Un feu « tous horizons » se voit sur 360°. Mémo couleurs du haut vers le bas : <b>vert sur blanc</b> chalutier, <b>rouge sur blanc</b> pêcheur, <b>blanc sur rouge</b> pilote, <b>rouge sur rouge</b> non maître de sa manœuvre.</div>
+      <div class="cards" id="cards"></div>
+    </section>
+    <section id="ch-sons" hidden>
+      <div class="hero"><h2>Signaux sonores</h2><p>Règles 32 à 35. Son bref : environ 1 seconde. Son prolongé : 4 à 6 secondes. Touchez pour écouter (montez le son).</p></div>
+      <h3 style="font:700 22px 'Barlow Condensed';margin:6px 0">Navires en vue l'un de l'autre : manœuvre</h3>
+      <div class="box"><table id="tMan"></table></div>
+      <h3 style="font:700 22px 'Barlow Condensed';margin:6px 0">Visibilité réduite : brume</h3>
+      <div class="box"><table id="tFog"></table></div>
+      <p class="src" style="font-size:13px;color:var(--quiet)">Navires de moins de 12 m : un autre signal sonore efficace suffit. Ici les sons prolongés durent 4 s et l'intervalle de 2 minutes n'est pas joué.</p>
+    </section>
+    <section id="ch-sim" hidden>
+      <div class="hero"><h2>Simulateur</h2><p>Choisissez un navire, faites-le tourner et observez ce qui apparaît et disparaît. Passez de la nuit au jour et à la brume.</p></div>
+      <div class="sim">
+        <div class="scr" id="simScr"></div>
+        <div class="ctl">
+          <div class="seg3" role="group" aria-label="Conditions"><button data-env="nuit" aria-pressed="true">Nuit</button><button data-env="jour" aria-pressed="false">Jour</button><button data-env="brume" aria-pressed="false">Brume</button></div>
+          <label>Navire<select id="simV"></select></label>
+          <label>Vous le voyez depuis <span id="simAo"></span><input type="range" id="simA" min="0" max="355" step="5" value="0"></label>
+          <div class="seg3"><button id="simSpin" aria-pressed="false">Faire tourner</button><button id="simSil" aria-pressed="true">Silhouette</button></div>
+          <button class="play" id="simPlay">Écouter son signal de brume</button>
+          <div class="desc" id="simD"></div>
+        </div>
+      </div>
+    </section>
+    <section id="ch-quiz" hidden>
+      <div class="hero"><h2>Examen : feux, marques et sons <span class="paid">Capt'n</span></h2><p>14 questions mêlant nuit, jour, brume et signaux de manœuvre. Le score compte pour toutes les embarcations.</p></div>
+      <div id="quizBox"></div>
+    </section>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+// ---------- modèle des feux ----------
+// repère du navire : x vers l'avant (-1 poupe, +1 étrave), y vers tribord, z hauteur 0..1
+// secteur : angle relatif (depuis l'étrave, positif sur tribord) où le feu est visible
+const W = '#fff8e0', R = '#ff3b30', G = '#2bd96b', Y = '#ffcf3a';
+const SEC = { mast: [-112.5, 112.5], port: [-112.5, 0], stbd: [0, 112.5], stern: [112.5, 247.5], all: [-180, 180] };
+const L = (x, y, z, c, s, n) => ({ x, y, z, c, s, n });
+const sides = (x = 0.15, z = 0.32, b = 0.16) => [L(x, -b, z, R, 'port', 'feu de côté bâbord'), L(x, b, z, G, 'stbd', 'feu de côté tribord')];
+const stern = (z = 0.28) => [L(-0.97, 0, z, W, 'stern', 'feu de poupe')];
+const mast = (x = 0.45, z = 0.72) => [L(x, 0, z, W, 'mast', 'feu de mât')];
+const nav = () => [...sides(), ...stern()];
+const V = [
+  { id: 'moteur', name: 'Navire à moteur faisant route (moins de 50 m)', short: 'Navire à moteur', lights: [...mast(), ...nav()], day: [], fog: 'L', fogTxt: '1 son prolongé toutes les 2 minutes', hull: 'power', txt: 'Un feu de mât, les feux de côté et le feu de poupe.' },
+  { id: 'moteur50', name: 'Navire à moteur faisant route (50 m et plus)', short: 'Navire à moteur de 50 m et plus', lights: [...mast(0.55, 0.62), ...mast(-0.35, 0.9), ...nav()], day: [], fog: 'L', fogTxt: '1 son prolongé toutes les 2 minutes', hull: 'ship', txt: 'Deux feux de mât, celui de l\u2019arrière plus haut : on voit vers où il va.' },
+  { id: 'petit', name: 'Navire à moteur de moins de 7 m et moins de 7 nœuds', short: 'Petit navire à moteur (moins de 7 m)', lights: [L(0, 0, 0.45, W, 'all', 'feu blanc tous horizons')], day: [], fog: 'L', fogTxt: 'Un signal sonore efficace', hull: 'small', txt: 'Un seul feu blanc visible sur tout l\u2019horizon (feux de côté si possible).' },
+  { id: 'voilier', name: 'Voilier faisant route', short: 'Voilier', lights: [...sides(0.55, 0.14, 0.13), ...stern(0.14)], day: [], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'sail', txt: 'Feux de côté et feu de poupe, pas de feu de mât. Option : rouge sur vert en tête de mât.' },
+  { id: 'tricolore', name: 'Voilier de moins de 20 m avec feu tricolore', short: 'Voilier (feu tricolore)', lights: [L(0.1, -0.01, 1, R, 'port', 'tricolore, secteur rouge'), L(0.1, 0.01, 1, G, 'stbd', 'tricolore, secteur vert'), L(0.1, 0, 1, W, 'stern', 'tricolore, secteur blanc')], day: [], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'sail', txt: 'Les trois secteurs réunis en un feu en tête de mât : interdit au moteur.' },
+  { id: 'motorsail', name: 'Voilier faisant route au moteur', short: 'Voilier au moteur', lights: [...mast(0.15, 0.6), ...sides(0.55, 0.14, 0.13), ...stern(0.14)], day: ['cone-down'], fog: 'L', fogTxt: '1 son prolongé toutes les 2 minutes', hull: 'sail', txt: 'C\u2019est un navire à moteur : feu de mât en plus. De jour, cône pointe en bas.' },
+  { id: 'chalut', name: 'Chalutier en pêche faisant route', short: 'Chalutier', lights: [L(0.35, 0, 0.92, G, 'all', 'vert tous horizons'), L(0.35, 0, 0.78, W, 'all', 'blanc tous horizons'), ...nav()], day: ['cone-down', 'cone-up'], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'fish', txt: 'Vert sur blanc (« vert sur blanc, chalut au fond »). De jour, deux cônes réunis par la pointe.' },
+  { id: 'peche', name: 'Navire en pêche, autre que chalutier, faisant route', short: 'Pêcheur (autre que chalut)', lights: [L(0.35, 0, 0.92, R, 'all', 'rouge tous horizons'), L(0.35, 0, 0.78, W, 'all', 'blanc tous horizons'), ...nav()], day: ['cone-down', 'cone-up'], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'fish', txt: 'Rouge sur blanc (filets, palangres). Mêmes cônes que le chalutier.' },
+  { id: 'nuc', name: 'Navire non maître de sa manœuvre faisant route', short: 'Non maître de sa manœuvre', lights: [L(0.3, 0, 0.9, R, 'all', 'rouge tous horizons'), L(0.3, 0, 0.74, R, 'all', 'rouge tous horizons'), ...nav()], day: ['ball', 'ball'], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'ship', txt: 'Deux rouges superposés, pas de feu de mât. De jour, deux boules.' },
+  { id: 'ram', name: 'Navire à capacité de manœuvre restreinte faisant route', short: 'Capacité de manœuvre restreinte', lights: [L(0.3, 0, 0.95, R, 'all', 'rouge tous horizons'), L(0.3, 0, 0.82, W, 'all', 'blanc tous horizons'), L(0.3, 0, 0.69, R, 'all', 'rouge tous horizons'), ...mast(0.6, 0.6), ...nav()], day: ['ball', 'diamond', 'ball'], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'ship', txt: 'Rouge, blanc, rouge (drague, câblier, ravitaillement). De jour, boule, losange, boule.' },
+  { id: 'cbd', name: 'Navire handicapé par son tirant d\u2019eau', short: 'Handicapé par son tirant d\u2019eau', lights: [L(0.1, 0, 0.98, R, 'all', 'rouge'), L(0.1, 0, 0.86, R, 'all', 'rouge'), L(0.1, 0, 0.74, R, 'all', 'rouge'), ...mast(0.6, 0.6), ...mast(-0.35, 0.9), ...nav()], day: ['cylinder'], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs toutes les 2 minutes', hull: 'ship', txt: 'Feux d\u2019un navire à moteur plus trois rouges superposés. De jour, un cylindre.' },
+  { id: 'remorqueur', name: 'Remorqueur, remorque de moins de 200 m', short: 'Remorqueur', lights: [...mast(0.45, 0.78), ...mast(0.45, 0.64), ...sides(), L(-0.97, 0, 0.42, Y, 'stern', 'feu de remorquage jaune'), ...stern(0.28)], day: [], fog: 'LSS', fogTxt: '1 prolongé + 2 brefs ; le remorqué : 1 prolongé + 3 brefs', hull: 'tug', txt: 'Deux feux de mât superposés (trois si la remorque dépasse 200 m, avec un losange de jour), feu jaune au-dessus du feu de poupe.' },
+  { id: 'pilote', name: 'Bateau pilote en service', short: 'Bateau pilote', lights: [L(0.2, 0, 0.9, W, 'all', 'blanc tous horizons'), L(0.2, 0, 0.76, R, 'all', 'rouge tous horizons'), ...nav()], day: [], fog: 'L', fogTxt: 'Signal d\u2019un navire à moteur, et 4 brefs pour s\u2019identifier', hull: 'power', txt: 'Blanc sur rouge (« bonnet blanc sur nez rouge »). De jour, pavillon H.' },
+  { id: 'mouillage', name: 'Navire au mouillage (moins de 50 m)', short: 'Au mouillage', lights: [L(0.85, 0, 0.5, W, 'all', 'feu de mouillage')], day: ['ball'], fog: 'BELL', fogTxt: 'Cloche rapide 5 secondes chaque minute', hull: 'power', anchored: true, txt: 'Un feu blanc tous horizons à l\u2019avant. De jour, une boule noire.' },
+  { id: 'mouillage50', name: 'Navire au mouillage (50 m et plus)', short: 'Grand navire au mouillage', lights: [L(0.9, 0, 0.62, W, 'all', 'feu de mouillage avant'), L(-0.92, 0, 0.42, W, 'all', 'feu de mouillage arrière, plus bas')], day: ['ball'], fog: 'BELL', fogTxt: 'Cloche à l\u2019avant (et gong à l\u2019arrière au-delà de 100 m)', hull: 'ship', anchored: true, txt: 'Deux blancs tous horizons, celui de l\u2019avant plus haut. Souvent les ponts éclairés.' },
+  { id: 'echoue', name: 'Navire échoué', short: 'Échoué', lights: [L(0.85, 0, 0.5, W, 'all', 'feu de mouillage'), L(0.2, 0, 0.9, R, 'all', 'rouge'), L(0.2, 0, 0.76, R, 'all', 'rouge')], day: ['ball', 'ball', 'ball'], fog: 'AGROUND', fogTxt: '3 coups de cloche, cloche rapide, 3 coups', hull: 'ship', anchored: true, txt: 'Feux de mouillage plus deux rouges superposés. De jour, trois boules.' },
+];
+const VB = Object.fromEntries(V.map(v => [v.id, v]));
+const rel = a => ((a + 540) % 360) - 180;
+function visible(l, th) { const [a, b] = SEC[l.s]; if (l.s === 'all') return true; if (l.s === 'stern') return Math.abs(rel(th)) >= 112.5; const t = rel(th); return t >= a && t <= b; }
+const ASPECT = th => { const t = rel(th), a = Math.abs(t); return a <= 10 ? 'de face' : a >= 170 ? 'de l\u2019arrière' : (a < 112.5 ? 'par l\u2019avant ' : 'par l\u2019arrière ') + (t > 0 ? 'sur son tribord' : 'sur son bâbord'); };
+// dessin de nuit : projection de la position des feux vue depuis l'observateur
+function nightSvg(v, th, opt = {}) {
+  const w = opt.w || 320, h = opt.h || 200, sc = opt.scale || (v.hull === 'small' || v.hull === 'sail' ? 70 : 110), base = h * 0.78;
+  const r = th * Math.PI / 180, sx = Math.sin(r), sy = -Math.cos(r), dx = Math.cos(r), dy = Math.sin(r);
+  const H = v.hull === 'small' ? 0.5 : 1;
+  let s = '<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
+  s += '<rect width="' + w + '" height="' + h + '" fill="#071018"/><rect y="' + base + '" width="' + w + '" height="' + (h - base) + '" fill="#0b1a24"/>';
+  if (opt.sil) {
+    // silhouette en traits discrets : coque vue sous l'angle donné
+    const pts = [[1, 0], [0.6, 0.18], [-1, 0.16], [-1, -0.16], [0.6, -0.18]].map(([x, y]) => [w / 2 + (x * sx + y * sy) * sc, base]);
+    const xs = pts.map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    s += '<path d="M' + x0 + ' ' + (base - 6) + 'H' + x1 + 'L' + (x1 - 6) + ' ' + (base + 6) + 'H' + (x0 + 6) + 'Z" fill="#1a2c38"/>';
+    if (v.hull === 'sail' || v.hull === 'small') s += '<path d="M' + (w / 2 + 0.1 * sx * sc) + ' ' + (base - 6) + 'V' + (base - (v.hull === 'small' ? 30 : 150) * 0.9) + '" stroke="#1a2c38" stroke-width="3"/>';
+    else s += '<rect x="' + (w / 2 + Math.min(0.3 * sx, -0.3 * sx) * sc - 6) + '" y="' + (base - 34) + '" width="' + (Math.abs(0.6 * sx * sc) + 12) + '" height="28" fill="#1a2c38"/>';
+  }
+  const lights = v.lights.filter(l => visible(l, th)).map(l => ({ ...l, X: w / 2 + (l.x * sx + l.y * sy) * sc, Y: base - 8 - l.z * (v.hull === 'sail' ? 150 : v.hull === 'small' ? 40 : 120) * H, d: l.x * dx + l.y * dy }));
+  lights.sort((a, b) => a.d - b.d);
+  for (const l of lights) s += '<circle cx="' + l.X.toFixed(1) + '" cy="' + l.Y.toFixed(1) + '" r="11" fill="' + l.c + '" opacity=".25"/><circle cx="' + l.X.toFixed(1) + '" cy="' + l.Y.toFixed(1) + '" r="4.2" fill="' + l.c + '"/>';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + (opt.label || 'Feux de nuit') + '">' + s + '</svg>';
+}
+// marques de jour, de haut en bas
+function shape(k, x, y, c = '#111') {
+  switch (k) {
+    case 'ball': return '<circle cx="' + x + '" cy="' + y + '" r="9" fill="' + c + '"/>';
+    case 'cone-down': return '<path d="M' + (x - 10) + ' ' + (y - 9) + 'H' + (x + 10) + 'L' + x + ' ' + (y + 9) + 'Z" fill="' + c + '"/>';
+    case 'cone-up': return '<path d="M' + (x - 10) + ' ' + (y + 9) + 'H' + (x + 10) + 'L' + x + ' ' + (y - 9) + 'Z" fill="' + c + '"/>';
+    case 'diamond': return '<path d="M' + x + ' ' + (y - 11) + 'L' + (x + 9) + ' ' + y + 'L' + x + ' ' + (y + 11) + 'L' + (x - 9) + ' ' + y + 'Z" fill="' + c + '"/>';
+    case 'cylinder': return '<rect x="' + (x - 8) + '" y="' + (y - 11) + '" width="16" height="22" rx="2" fill="' + c + '"/>';
+  }
+  return '';
+}
+function daySvg(v, opt = {}) {
+  const w = opt.w || 320, h = opt.h || 200, base = h * 0.7;
+  let s = '<rect width="' + w + '" height="' + h + '" fill="#cfe6ef"/><rect y="' + base + '" width="' + w + '" height="' + (h - base) + '" fill="#8fbfd0"/>';
+  const hull = '#3d4a52';
+  if (v.hull === 'sail') s += '<path d="M' + (w / 2 - 70) + ' ' + (base - 8) + 'H' + (w / 2 + 70) + 'L' + (w / 2 + 56) + ' ' + (base + 6) + 'H' + (w / 2 - 60) + 'Z" fill="' + hull + '"/><path d="M' + (w / 2 - 5) + ' ' + (base - 8) + 'V' + (base - 140) + '" stroke="' + hull + '" stroke-width="3"/><path d="M' + (w / 2 - 3) + ' ' + (base - 135) + 'L' + (w / 2 + 40) + ' ' + (base - 14) + 'H' + (w / 2 - 3) + 'Z" fill="#f4f4f0" stroke="#aab" />';
+  else s += '<path d="M' + (w / 2 - 110) + ' ' + (base - 12) + 'H' + (w / 2 + 120) + 'L' + (w / 2 + 100) + ' ' + (base + 8) + 'H' + (w / 2 - 100) + 'Z" fill="' + hull + '"/><rect x="' + (w / 2 - 70) + '" y="' + (base - 42) + '" width="56" height="30" fill="#e8ecee" stroke="' + hull + '"/><path d="M' + (w / 2 - 20) + ' ' + (base - 42) + 'V' + (base - 130) + '" stroke="' + hull + '" stroke-width="3"/>';
+  const mx = v.hull === 'sail' ? w / 2 - 22 : w / 2 - 20;
+  if (v.hull === 'sail' && v.day.length) s += '<path d="M' + (w / 2 - 5) + ' ' + (base - 120) + 'L' + mx + ' ' + (base - 100) + '" stroke="' + hull + '"/>';
+  v.day.forEach((k, i) => { s += shape(k, mx, base - 118 + i * 26); });
+  if (v.anchored) s += '<path d="M' + (w / 2 + 100) + ' ' + (base - 6) + 'L' + (w / 2 + 140) + ' ' + (base + 40) + '" stroke="' + hull + '" stroke-width="2"/>';
+  if (!v.day.length) s += '<text x="' + (w - 10) + '" y="22" text-anchor="end" font-size="13" fill="#2a3a42">aucune marque</text>';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Marques de jour">' + s + '</svg>';
+}
+// ---------- sons ----------
+let ac = null;
+function actx() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+let playing = [];
+function stopAll() { for (const n of playing) try { n.stop(); } catch (e) {} playing = []; }
+function horn(t0, dur) {
+  const c = actx(), g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.22, t0 + 0.06); g.gain.setValueAtTime(0.22, t0 + dur - 0.1); g.gain.linearRampToValueAtTime(0, t0 + dur);
+  for (const [fr, ty] of [[146, 'sawtooth'], [220, 'sawtooth'], [292, 'square']]) { const o = c.createOscillator(); o.type = ty; o.frequency.value = fr; o.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); playing.push(o); }
+  f.connect(g); g.connect(c.destination);
+}
+function strike(t0, v = 0.3) {
+  const c = actx(), g = c.createGain(); g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.6); g.connect(c.destination);
+  for (const m of [1, 2.76, 5.4, 8.93]) { const o = c.createOscillator(); o.frequency.value = 820 * m; const og = c.createGain(); og.gain.value = 1 / m; o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + 1.6); playing.push(o); }
+}
+// code : L = prolongé (4 s), S = bref (1 s), BELL = cloche rapide 5 s, AGROUND = 3 coups + cloche + 3 coups
+function play(code) {
+  stopAll(); const c = actx(); let t = c.currentTime + 0.1;
+  if (code === 'BELL' || code === 'AGROUND') {
+    if (code === 'AGROUND') { for (let i = 0; i < 3; i++) { strike(t, 0.4); t += 0.9; } t += 0.6; }
+    for (let k = 0; k < 28; k++) { strike(t, 0.22); t += 0.18; }
+    if (code === 'AGROUND') { t += 0.8; for (let i = 0; i < 3; i++) { strike(t, 0.4); t += 0.9; } }
+    return t - c.currentTime;
+  }
+  for (const ch of code.replace(/\s/g, '')) { const d = ch === 'L' ? 4 : 1; horn(t, d); t += d + 0.9; }
+  return t - c.currentTime;
+}
+const glyph = code => code === 'BELL' ? '🔔 cloche 5 s' : code === 'AGROUND' ? '🔔 ×3 · cloche · 🔔 ×3' : code.replace(/\s/g, '').split('').map(c => c === 'L' ? '▬▬' : '●').join(' ');
+const MAN = [
+  ['S', '1 bref', 'Je viens sur tribord'], ['SS', '2 brefs', 'Je viens sur bâbord'], ['SSS', '3 brefs', 'Je bats en arrière (machine en arrière)'],
+  ['SSSSS', '5 brefs au moins', 'Je ne comprends pas vos intentions, je doute que vous manœuvriez assez'],
+  ['L', '1 prolongé', 'J\u2019approche d\u2019un coude ou d\u2019un passage masqué ; je quitte un poste'],
+  ['LLS', '2 prolongés, 1 bref', 'En chenal : je compte vous rattraper par tribord'], ['LLSS', '2 prolongés, 2 brefs', 'En chenal : je compte vous rattraper par bâbord'], ['LSLS', 'prolongé, bref, prolongé, bref', 'Le rattrapé est d\u2019accord'],
+];
+const FOG = [
+  ['L', 'Navire à moteur faisant route', '1 prolongé, toutes les 2 min'], ['LL', 'Navire à moteur stoppé, sans erre', '2 prolongés, toutes les 2 min'],
+  ['LSS', 'Voilier, pêcheur, non maître de sa manœuvre, manœuvre restreinte, tirant d\u2019eau, remorqueur', '1 prolongé + 2 brefs, toutes les 2 min'],
+  ['LSSS', 'Navire remorqué (s\u2019il a un équipage)', '1 prolongé + 3 brefs, juste après le remorqueur'], ['SSSS', 'Bateau pilote (identification)', '4 brefs en plus de son signal'],
+  ['BELL', 'Navire au mouillage', 'Cloche rapide 5 s chaque minute'], ['AGROUND', 'Navire échoué', '3 coups distincts, cloche rapide, 3 coups'],
+];
+function soundRow(code, a, b) { return '<tr><td><button class="play" data-snd="' + code + '" aria-label="Écouter">▶</button></td><td class="code">' + glyph(code) + '</td><td><b>' + a + '</b><br><span style="color:var(--quiet)">' + b + '</span></td></tr>'; }
+$('tMan').innerHTML = '<tr><th></th><th>Signal</th><th>Sens</th></tr>' + MAN.map(([c, n, m]) => soundRow(c, m, n)).join('');
+$('tFog').innerHTML = '<tr><th></th><th>Signal</th><th>Qui</th></tr>' + FOG.map(([c, w, n]) => soundRow(c, w, n)).join('');
+document.addEventListener('click', e => { const b = e.target.closest('[data-snd]'); if (b) play(b.dataset.snd); });
+// ---------- cours ----------
+$('cards').innerHTML = V.map(v => '<article class="vc"><span class="k">' + v.short + '</span><h3>' + v.name + '</h3><div class="views">' + [[0, 'avant'], [90, 'tribord'], [270, 'bâbord'], [180, 'arrière']].map(([a, n]) => '<figure>' + nightSvg(v, a, { w: 120, h: 110, scale: v.hull === 'small' || v.hull === 'sail' ? 30 : 46, label: v.short + ' vu ' + ASPECT(a) }) + n + '</figure>').join('') + '</div><div class="day">' + daySvg(v, { w: 160, h: 130 }) + '<p>' + v.txt + '</p></div><div class="snd"><button data-snd="' + v.fog + '">▶ Brume</button><span>' + v.fogTxt + '</span></div></article>').join('');
+// ---------- simulateur ----------
+let env = 'nuit', spin = false, sil = true;
+$('simV').innerHTML = V.map(v => '<option value="' + v.id + '">' + v.name + '</option>').join('');
+function sim() {
+  const v = VB[$('simV').value], a = +$('simA').value;
+  $('simAo').textContent = a + '° · ' + ASPECT(a);
+  const scr = $('simScr'); scr.className = 'scr ' + (env === 'jour' ? 'sday' : env === 'brume' ? 'fog' : '');
+  if (env === 'nuit') scr.innerHTML = nightSvg(v, a, { w: 640, h: 380, scale: v.hull === 'small' || v.hull === 'sail' ? 150 : 230, sil });
+  else if (env === 'jour') scr.innerHTML = daySvg(v, { w: 640, h: 380 });
+  else scr.innerHTML = '<svg viewBox="0 0 640 380"><rect width="640" height="380" fill="#9aa6ab"/><text x="320" y="190" text-anchor="middle" font-size="22" fill="#3f4a4f">Brume : on n\u2019entend que lui</text><text x="320" y="222" text-anchor="middle" font-size="18" fill="#3f4a4f">' + glyph(v.fog) + '</text></svg>';
+  const vis = v.lights.filter(l => visible(l, a)).map(l => l.n);
+  $('simD').innerHTML = '<b>' + v.name + '</b><br>' + (env === 'nuit' ? 'Vous voyez : ' + (vis.join(', ') || 'rien') + '.' : env === 'jour' ? (v.day.length ? 'Marques : ' + v.day.map(k => ({ ball: 'boule', 'cone-down': 'cône pointe en bas', 'cone-up': 'cône pointe en haut', diamond: 'losange', cylinder: 'cylindre' })[k]).join(', ') + '.' : 'Pas de marque de jour.') : 'Signal : ' + v.fogTxt + '.') + '<br>' + v.txt;
+}
+for (const b of document.querySelectorAll('[data-env]')) b.onclick = () => { env = b.dataset.env; for (const x of document.querySelectorAll('[data-env]')) x.setAttribute('aria-pressed', x === b); sim(); if (env === 'brume') play(VB[$('simV').value].fog); };
+$('simV').onchange = sim; $('simA').oninput = sim;
+$('simSil').onclick = () => { sil = !sil; $('simSil').setAttribute('aria-pressed', sil); sim(); };
+$('simSpin').onclick = () => { spin = !spin; $('simSpin').setAttribute('aria-pressed', spin); };
+$('simPlay').onclick = () => play(VB[$('simV').value].fog);
+setInterval(() => { if (spin && !$('ch-sim').hidden) { $('simA').value = (+$('simA').value + 5) % 360; sim(); } }, 160);
+sim();
+// ---------- examen ----------
+function shuffle(a) { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function others(right, pool, n = 3) { return shuffle(pool.filter(x => x !== right)).slice(0, n); }
+function makeQuiz() {
+  const q = [], night = shuffle(V.filter(v => !['mouillage50'].includes(v.id))).slice(0, 5);
+  for (const v of night) { const a = pick([0, 20, 45, 90, 135, 180, 225, 270, 315, 340]); q.push({ kind: 'night', v, a, q: 'De nuit, vous voyez ces feux. Qui est-ce ?', ans: v.short, opts: [v.short, ...others(v.short, V.map(x => x.short))], why: v.txt }); }
+  for (let i = 0; i < 2; i++) { const a = pick([0, 60, 90, 150, 180, 210, 270, 300]), v = VB.moteur, t = ASPECT(a); q.push({ kind: 'night', v, a, q: 'Un navire à moteur. Vous le voyez comment ?', ans: t, opts: [t, ...others(t, ['de face', 'de l\u2019arrière', 'par l\u2019avant sur son tribord', 'par l\u2019avant sur son bâbord', 'par l\u2019arrière sur son tribord', 'par l\u2019arrière sur son bâbord'])], why: 'Vert = son tribord, rouge = son bâbord ; les deux avec le feu de mât : il vient sur vous. Feu de poupe seul : vous le voyez par l\u2019arrière.' }); }
+  for (const v of shuffle(V.filter(v => v.day.length)).slice(0, 3)) q.push({ kind: 'day', v, q: 'De jour, ce navire porte ces marques. Que signalent-elles ?', ans: v.short, opts: [v.short, ...others(v.short, V.filter(x => x.day.length && x.day.join() !== v.day.join()).map(x => x.short))], why: v.txt });
+  for (const f of shuffle(FOG).slice(0, 2)) q.push({ kind: 'snd', code: f[0], q: 'Dans la brume, vous entendez ce signal. Qui est-ce ?', ans: f[1], opts: [f[1], ...others(f[1], FOG.map(x => x[1]))], why: f[1] + ' : ' + f[2] + '.' });
+  for (const m of shuffle(MAN).slice(0, 2)) q.push({ kind: 'snd', code: m[0], q: 'Un navire en vue émet ce signal. Que veut-il dire ?', ans: m[2], opts: [m[2], ...others(m[2], MAN.map(x => x[2]))], why: m[1] + ' : ' + m[2].toLowerCase() + '.' });
+  return shuffle(q).map(x => ({ ...x, opts: shuffle(x.opts) }));
+}
+let Q = [], qi = 0, good = 0, done = false;
+function qShow() {
+  const q = Q[qi]; done = false;
+  const pic = q.kind === 'night' ? nightSvg(q.v, q.a, { w: 260, h: 180, scale: q.v.hull === 'small' || q.v.hull === 'sail' ? 60 : 95 }) : q.kind === 'day' ? daySvg(q.v, { w: 260, h: 180 }) : '<svg viewBox="0 0 260 180"><rect width="260" height="180" fill="#9aa6ab"/><text x="130" y="96" text-anchor="middle" font-size="40">🔊</text></svg>';
+  $('quizBox').innerHTML = '<div class="quiz"><div class="pic">' + pic + (q.kind === 'snd' ? '<button class="play" style="width:100%;margin-top:8px" data-snd="' + q.code + '">▶ Écouter le signal</button>' : '') + '</div><div><div class="qhead"><span>Question ' + (qi + 1) + ' sur ' + Q.length + '</span><span>' + good + ' bonne' + (good > 1 ? 's' : '') + '</span></div><h3>' + q.q + '</h3><div class="opts">' + q.opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div><div class="why" id="why"></div></div></div>';
+  if (q.kind === 'snd') setTimeout(() => play(q.code), 300);
+  for (const b of $('quizBox').querySelectorAll('.opts button')) b.onclick = () => {
+    if (done) return; done = true; const ok = q.opts[+b.dataset.i] === q.ans; if (ok) good++;
+    for (const x of $('quizBox').querySelectorAll('.opts button')) { if (q.opts[+x.dataset.i] === q.ans) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }
+    $('why').textContent = (ok ? 'Exact. ' : 'Non. ') + q.why;
+    const nb = document.createElement('button'); nb.className = 'next'; nb.textContent = qi + 1 < Q.length ? 'Question suivante' : 'Voir le résultat'; nb.onclick = () => { stopAll(); qi++; qi < Q.length ? qShow() : qResult(); }; $('why').after(nb);
+  };
+}
+function qResult() {
+  const score = Math.round(good / Q.length * 100), st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['feux-marques'] || {}; if (!o.best || score > o.best) p['feux-marques'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('quizBox').innerHTML = '<div class="quiz result"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + score + '</div><p>' + good + ' bonnes réponses sur ' + Q.length + '.</p><button class="next" id="again">Recommencer</button> <a class="next" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 16px;min-height:44px;background:var(--ink);color:var(--bg)" href="index.html">Retour au port</a></div>';
+  $('again').onclick = qStart; tocQuiz();
+}
+function qStart() { Q = makeQuiz(); qi = 0; good = 0; qShow(); }
+function tocQuiz() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['feux-marques']; $('tocQuiz').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
+// ---------- chapitres ----------
+function showCh(ch) {
+  for (const b of document.querySelectorAll('.tc')) b.classList.toggle('on', b.dataset.ch === ch);
+  for (const id of ['cours', 'sons', 'sim', 'quiz']) $('ch-' + id).hidden = id !== ch;
+  if (location.hash !== '#' + ch) history.replaceState(null, '', ch === 'cours' ? location.pathname : '#' + ch);
+  stopAll(); if (ch === 'quiz') qStart(); if (ch === 'sim') sim(); window.scrollTo({ top: 0 });
+}
+for (const b of document.querySelectorAll('.tc')) b.onclick = () => showCh(b.dataset.ch);
+tocQuiz(); const h0 = location.hash.slice(1); if (['sons', 'sim', 'quiz'].includes(h0)) showCh(h0);
+window.__feux = { V, visible, makeQuiz };
+</script>
+</body>
+</html>
