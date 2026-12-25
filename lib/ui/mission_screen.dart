@@ -141,7 +141,7 @@ class _MissionScreenState extends State<MissionScreen> with SingleTickerProvider
                 ]),
               ),
               ),
-              const SizedBox(width: 8),
+              const Spacer(),
               _Seg(left: 'Carte', right: 'Bateau', rightOn: !mapView, onChanged: (r) => setState(() => mapView = !r)),
               const SizedBox(width: 8),
               _TopButton(paused ? 'Reprendre' : 'Pause', () => setState(() => paused = !paused)),
@@ -284,9 +284,12 @@ class _Briefing extends StatelessWidget {
         ),
       Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: Container(
-          margin: const EdgeInsets.only(top: 10),
-          decoration: BoxDecoration(color: const Color(0xFFE9F1F3), borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Material(
+          color: const Color(0xFFE9F1F3),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
           child: ExpansionTile(
             title: const Text('Rappel de la manœuvre en 7 étapes', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -297,6 +300,7 @@ class _Briefing extends StatelessWidget {
               const Text('Bienséance : pare-battages côté voisins, demander un coup de main sur le quai, ne jamais prendre ni couper la pendille d\u2019une autre place, pas d\u2019hélice au-dessus des pendilles voisines.',
                   style: TextStyle(fontSize: 13, color: Palette.quiet)),
             ],
+          ),
           ),
         ),
       ),
