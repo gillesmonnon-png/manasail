@@ -19,6 +19,7 @@ import shutil
 d = r.parent/'docs'
 shutil.copy(r/'hub/index.html', d/'index.html')
 shutil.copy(r/'hub/autorites.html', d/'autorites.html')
+shutil.copy(r/'hub/douanes.html', d/'douanes.html')
 shutil.copy(r/'dist/index.html', d/'amarrage.html')
 shutil.copy(r/'dist/reef.html', d/'ris.html')
 print('docs/ : index.html, amarrage.html, ris.html')

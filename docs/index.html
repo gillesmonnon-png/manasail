@@ -157,6 +157,7 @@ button:focus-visible,a:focus-visible,.hot:focus-visible{outline:3px solid #6fd3d
 .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
 .stats div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stats b{display:block;font:700 26px/1 'Barlow Condensed'}.stats span{font-size:12.5px;color:var(--quiet)}
+.acc{font:700 11.5px Barlow;border-radius:999px;padding:1px 7px;vertical-align:middle;white-space:nowrap}.acc.free{background:#d7f0e2;color:#1f6b40}.acc.paid{background:#fbe3ef;color:#8a1456}
 </style>
   <aside class="sheet" id="sheet" aria-live="polite"></aside>
 </div>
@@ -166,7 +167,7 @@ button:focus-visible,a:focus-visible,.hot:focus-visible{outline:3px solid #6fd3d
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SKIPPERLOG_URL = 'https://www.manaquestexperience.com/'; // adresse exacte de SkipperLog à confirmer
+const SKIPPERLOG_URL = 'https://www.manaquestexperience.com/Skipperlog.app';
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
 // ---------- flotte et exercices ----------
@@ -181,6 +182,8 @@ const BOATS = [
 const EX = [
   { id: 'vhf-capitainerie', name: 'Appel à la capitainerie (VHF)', boats: '*', common: true, href: 'amarrage.html', note: 'Canal du port, demande de place, collationnement' },
   { id: 'iala-a', name: 'Balisage IALA région A', boats: '*', common: true, href: 'autorites.html', note: 'Bureau des autorités : latérales, cardinales, dangers' },
+  { id: 'colreg', name: 'Règles de barre et de route', boats: '*', common: true, href: 'autorites.html#colreg', note: 'Bureau des autorités : 12 mises en situation' },
+  { id: 'clearance', name: 'Clearance Ramsgate → Ostende', boats: '*', common: true, href: 'douanes.html', note: 'Poste des douanes : 7 décisions' },
   { id: 'feux-marques', name: 'Feux, marques et signaux sonores', boats: '*', common: true, soon: true, note: 'Au fanal bâbord' },
   { id: 'hom-theorie', name: 'Homme à la mer : protocole', boats: '*', common: true, soon: true, note: 'Alerte, vigie, bouée, MOB, VHF' },
   { id: 'amarrage-pendille', name: 'Amarrage cul à quai à la pendille', boats: ['cata'], href: 'amarrage.html', note: 'Deux moteurs, vent, courant' },
@@ -295,11 +298,11 @@ if (sb) sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id
 
 // ---------- fiches des lieux ----------
 const PLACES = {
-  capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html']] },
-  douanes: { title: 'Poste des douanes', sub: 'Ce qu\u2019il faut faire et déclarer pour sa clearance.', items: [['Entrée et sortie de l\u2019espace Schengen et de l\u2019UE : clearance, papiers', 'soon'], ['Pavillon Q, déclaration d\u2019arrivée, papiers du bord', 'soon'], ['Marchandises, alcool, tabac, animaux à bord', 'soon'], ['Fiches par pays de destination', 'soon']] },
-  autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Balisage IALA région A : cours et quiz', 'go', 'autorites.html'], ['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Règles de barre et de route (COLREG / RIPAM), balisage IALA A', 'soon'], ['Examens blancs chronométrés', 'soon']] },
-  armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog sur manaquestexperience.com', 'go', SKIPPERLOG_URL], ['Milles et navigations validés comme références de capitaine', 'soon']] },
-  yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur, sur nos plans d\u2019eau de la côte belge.', items: [['Catamaran de sport type Nacra 500 : parcours standard de 3 tours, multijoueur', 'soon'], ['Char à voile type C1 sur la plage de La Panne', 'soon'], ['Dériveur type ILCA devant Nieuport', 'soon'], ['Classement du club et défis entre membres', 'soon']] },
+  capitainerie: { title: 'Capitainerie', sub: 'Toute la paperasserie du port. Accès libre.', items: [['Arrivée et départ : formalités, horaires, canal VHF', 'soon'], ['Contrat d\u2019emplacement, place annuelle ou au passage', 'soon'], ['Règlement du port et tarifs', 'soon'], ['Appel à la capitainerie en VHF (exercice)', 'go', 'amarrage.html']] },
+  douanes: { title: 'Poste des douanes', sub: 'Ce qu\u2019il faut faire et déclarer pour sa clearance.', items: [['Clearance : ports d\u2019entrée BE et FR, pavillon Q, EES, franchises, papiers du bord', 'go', 'douanes.html', 'free'], ['Traversée Ramsgate \u2192 Ostende : 7 décisions', 'go', 'douanes.html', 'paid'], ['Fiches par pays de destination', 'soon']] },
+  autorites: { title: 'Bureau des autorités', sub: 'Règlements et toute la matière des examens.', items: [['Balisage IALA région A : cours', 'go', 'autorites.html', 'free'], ['Balisage IALA région A : quiz noté', 'go', 'autorites.html', 'paid'], ['Règles de barre et de route (COLREG / RIPAM) : cours', 'go', 'autorites.html#colreg', 'free'], ['Règles de barre et de route : 12 mises en situation', 'go', 'autorites.html#colreg', 'paid'], ['Brevet de conduite restreint et général (Belgique)', 'soon'], ['Permis plaisance option côtière et extension hauturière (France)', 'soon'], ['Certificat VHF et SRC (IBPT), CRR (ANFR)', 'soon'], ['Examens blancs chronométrés', 'soon']] },
+  armateur: { title: 'Bureau de l\u2019armateur', sub: 'Votre carnet de bord SkipperLog : navigations, milles, équipages, entretien.', items: [['Ouvrir SkipperLog', 'go', SKIPPERLOG_URL, 'paid'], ['Boîte noire en cas de litige : extraction des données à la demande de l\u2019assureur', 'soon'], ['Milles et navigations validés comme références de capitaine', 'soon']] },
+  yachtclub: { title: 'Yacht-club', sub: 'Régates en multijoueur, sur nos plans d\u2019eau de la côte belge.', items: [['Dériveur type ILCA devant Nieuport', 'soon', '', 'free'], ['Catamaran de sport type Nacra 500 : parcours standard de 3 tours, multijoueur', 'soon', '', 'paid'], ['Char à voile type C1 sur la plage de La Panne', 'soon', '', 'paid'], ['Classement du club et défis entre membres', 'soon']] },
   bourse: { title: 'Bourse aux bateaux', sub: 'Toutes les annonces de bateaux d\u2019occasion au même endroit, sans doublons.', items: [['Recherche par type, longueur, prix, port', 'soon'], ['Alertes sur les nouvelles annonces', 'soon']], note: 'À valider avant de construire : la plupart des sites d\u2019annonces interdisent la copie automatique de leurs pages. Il faudra passer par leurs flux ou des partenariats.' },
   feux: { title: 'Fanal bâbord', sub: 'Simulateur de feux de navigation de nuit, marques de jour et signaux sonores.', items: [['Reconnaître un navire à ses feux, de nuit', 'soon'], ['Marques de jour : boules, cônes, cylindres, losanges', 'soon'], ['Signaux sonores : manœuvre et visibilité réduite', 'soon'], ['Balisage IALA A : latérales, cardinales, danger isolé', 'soon']] },
   vhf: { title: 'Fanal tribord', sub: 'Simulateur VHF-ASN, en solo ou en classe. Accessible aux écoles et aux cours sans passer par le jeu.', items: [['Ouvrir le simulateur VHF-ASN de classe', 'go', 'vhf/']] },
@@ -331,7 +334,7 @@ function select(k) {
   }
   const pl = PLACES[k]; if (!pl) return;
   sh.innerHTML = '<h2>' + esc(pl.title) + '</h2><p class="sub">' + esc(pl.sub) + '</p><ul class="items">' +
-    pl.items.map(([t, st, href]) => '<li><b>' + esc(t) + '</b>' + (st === 'go' ? '<a class="play" href="' + href + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>Ouvrir</a>' : '<span class="tag soon">bientôt</span>') + '</li>').join('') + '</ul>' +
+    pl.items.map(([t, st, href, acc]) => '<li><b>' + esc(t) + (acc === 'free' ? ' <span class="acc free">gratuit</span>' : acc === 'paid' ? ' <span class="acc paid">Capt\u2019n</span>' : '') + '</b>' + (st === 'go' ? '<a class="play" href="' + href + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>Ouvrir</a>' : '<span class="tag soon">bientôt</span>') + '</li>').join('') + '</ul>' +
     (pl.note ? '<p class="note">' + esc(pl.note) + '</p>' : '');
 }
 

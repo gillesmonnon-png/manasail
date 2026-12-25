@@ -33,7 +33,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
 .toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
 .toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
 .toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
-.toc span.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc span.on,.toc .tc.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc .tc{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card);color:var(--ink);text-align:left;min-height:44px;align-items:center}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;margin-left:6px;vertical-align:middle}.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;margin-left:6px;vertical-align:middle}
 .toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
 @media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
 .hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
@@ -51,8 +53,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
 <div class="main">
   <nav class="toc" aria-label="Chapitres">
     <b>Chapitres</b>
-    <span class="on">Balisage IALA région A <em id="tocScore">à faire</em></span>
-    <span>Règles de barre et de route <em>bientôt</em></span>
+    <button class="tc on" data-ch="iala">Balisage IALA région A <em id="tocScore">à faire</em></button>
+    <button class="tc" data-ch="colreg">Règles de barre et de route <em id="tocColreg">à faire</em></button>
     <span>Feux et marques des navires <em>bientôt</em></span>
     <span>Signaux sonores <em>bientôt</em></span>
     <span>Brevet restreint et général (BE) <em>bientôt</em></span>
@@ -60,16 +62,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
     <span>VHF, SRC et CRR <em>bientôt</em></span>
     <span>Examens blancs <em>bientôt</em></span>
   </nav>
-  <section>
+  <section id="ch-iala">
     <div class="hero">
       <h2>Balisage IALA région A</h2>
       <p>Le système de balisage utilisé en Europe, en Afrique, dans la plus grande partie de l'Asie et en Océanie. Matière commune au brevet belge et au permis français.</p>
     </div>
     <div class="rule">La règle d'or des marques latérales : <b>en venant du large</b>, vers le port ou en remontant un chenal, on laisse le <b>rouge à bâbord</b> et le <b>vert à tribord</b>. Les cardinales, elles, indiquent de quel côté se trouvent les eaux saines : on passe <b>du côté nommé</b> (au nord d'une cardinale nord).</div>
-    <div class="tabs"><button id="tLearn" aria-pressed="true">Cours</button><button id="tQuiz" aria-pressed="false">Quiz noté</button></div>
+    <div class="tabs"><button id="tLearn" aria-pressed="true">Cours <span class="free">gratuit</span></button><button id="tQuiz" aria-pressed="false">Quiz noté <span class="paid">Capt'n</span></button></div>
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .mark{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.rcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}.rcard h3{margin:0 0 2px;font:700 19px/1.15 'Barlow Condensed'}.rcard .n{font-size:12.5px;color:var(--quiet);font-weight:600}.rcard p{margin:6px 0 0;font-size:14.5px}.rcard ul{margin:6px 0 0;padding-left:18px;font-size:14.5px}
+.scene{width:200px;height:200px;background:var(--water);border-radius:12px}
 .mark svg{width:96px;height:150px;background:linear-gradient(var(--card) 70%,var(--water) 70%);border-radius:10px}
 .mark h3{margin:0 0 4px;font:700 19px/1.15 'Barlow Condensed'}
 .mark p{margin:0 0 6px;font-size:14.5px}
@@ -97,6 +101,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2p
 @media (max-width:640px){.quiz{grid-template-columns:1fr}.quiz .pic svg{width:120px;height:188px}}
 </style>
     <div id="quizBox" hidden></div>
+  </section>
+
+  <section id="ch-colreg" hidden>
+    <div class="hero">
+      <h2>Règles de barre et de route</h2>
+      <p>Le règlement international pour prévenir les abordages en mer (COLREG, RIPAM en français) : qui s'écarte de qui, et comment. Matière commune au brevet belge et au permis français. Dans les eaux intérieures et les ports, des règlements locaux s'ajoutent.</p>
+    </div>
+    <div class="rule">Trois réflexes avant toute règle : <b>veiller</b> en permanence (règle 5), aller à une <b>vitesse de sécurité</b> (règle 6), et surveiller le <b>relèvement</b> de l'autre navire : s'il ne change pas alors que la distance diminue, il y a <b>risque d'abordage</b> (règle 7).</div>
+    <div class="tabs"><button id="cLearn" aria-pressed="true">Cours <span class="free">gratuit</span></button><button id="cQuiz" aria-pressed="false">Mises en situation <span class="paid">Capt'n</span></button></div>
+    <div id="cLearnBox"><div class="grid" id="cGrid"></div></div>
+    <div id="cQuizBox" hidden></div>
   </section>
 </div>
 <script>
@@ -232,6 +247,94 @@ function setTab(quiz) { $('tLearn').setAttribute('aria-pressed', !quiz); $('tQui
 $('tLearn').onclick = () => setTab(false); $('tQuiz').onclick = () => setTab(true);
 function tocScore() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['iala-a']; $('tocScore').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
 tocScore(); requestAnimationFrame(animate);
+
+// ---------- chapitres ----------
+function showCh(ch) {
+  for (const b of document.querySelectorAll('.tc')) b.classList.toggle('on', b.dataset.ch === ch);
+  $('ch-iala').hidden = ch !== 'iala'; $('ch-colreg').hidden = ch !== 'colreg';
+  if (location.hash !== '#' + ch) history.replaceState(null, '', '#' + ch);
+  window.scrollTo({ top: 0 });
+}
+for (const b of document.querySelectorAll('.tc')) b.onclick = () => showCh(b.dataset.ch);
+addEventListener('hashchange', () => showCh(location.hash === '#colreg' ? 'colreg' : 'iala'));
+
+// ---------- règles de barre et de route ----------
+const RULES = [
+  { n: 'Règle 5', t: 'Veille', p: 'Une veille visuelle et auditive permanente, avec tous les moyens disponibles (radar, VHF, AIS), pour apprécier la situation et le risque d\u2019abordage.' },
+  { n: 'Règle 6', t: 'Vitesse de sécurité', p: 'Une vitesse qui permet d\u2019agir efficacement et de s\u2019arrêter sur une distance adaptée : visibilité, trafic, manœuvrabilité, vent, mer, courant, profondeur.' },
+  { n: 'Règle 7', t: 'Risque d\u2019abordage', p: 'Si le relèvement d\u2019un navire qui se rapproche ne change pas sensiblement, il y a risque d\u2019abordage. Dans le doute, on considère que le risque existe.' },
+  { n: 'Règle 8', t: 'Manœuvre pour éviter', p: 'Franche, faite à temps et assez importante pour être vue par l\u2019autre : un changement de cap net vaut mieux qu\u2019une série de petites retouches. Ralentir ou stopper si nécessaire.' },
+  { n: 'Règle 9', t: 'Chenaux étroits', p: 'Serrer le côté tribord du chenal. Un navire de moins de 20 m, un voilier ou un navire en pêche ne doit pas gêner un navire qui ne peut naviguer qu\u2019à l\u2019intérieur du chenal.' },
+  { n: 'Règle 10', t: 'Dispositifs de séparation du trafic', p: 'Suivre la voie dans le sens du trafic. Si l\u2019on doit couper le dispositif, le faire au plus près de 90° par rapport à la direction générale du trafic. Les petits navires et les voiliers ne doivent pas gêner les navires qui suivent une voie.' },
+  { n: 'Règle 12', t: 'Deux voiliers', l: ['Amures différentes : celui qui reçoit le vent par bâbord (bâbord amures) s\u2019écarte.', 'Même amure : le voilier au vent s\u2019écarte de celui sous le vent.', 'Bâbord amures, si vous ne pouvez pas savoir l\u2019amure d\u2019un voilier au vent : vous vous écartez.'] },
+  { n: 'Règle 13', t: 'Navire qui en rattrape un autre', p: 'Le rattrapant s\u2019écarte, quels que soient les types de navires. On rattrape quand on arrive de plus de 22,5° sur l\u2019arrière du travers de l\u2019autre (de nuit : on ne voit que son feu de poupe).' },
+  { n: 'Règle 14', t: 'Navires à moteur face à face', p: 'Chacun vient sur tribord, pour passer bâbord sur bâbord.' },
+  { n: 'Règle 15', t: 'Navires à moteur qui se croisent', p: 'Celui qui voit l\u2019autre sur son tribord s\u2019écarte, et évite de passer sur son avant.' },
+  { n: 'Règles 16 et 17', t: 'Non privilégié et privilégié', p: 'Le navire qui doit s\u2019écarter manœuvre tôt et franchement. L\u2019autre maintient son cap et sa vitesse ; il peut manœuvrer seul si le premier ne fait rien, et doit le faire si l\u2019abordage devient inévitable par la seule manœuvre de l\u2019autre.' },
+  { n: 'Règle 18', t: 'Qui s\u2019écarte de qui', l: ['Navire à moteur : s\u2019écarte d\u2019un navire non maître de sa manœuvre, à capacité de manœuvre restreinte, en pêche, et d\u2019un voilier.', 'Voilier : s\u2019écarte d\u2019un navire non maître de sa manœuvre, à capacité de manœuvre restreinte et en pêche.', 'Navire en pêche : s\u2019écarte d\u2019un navire non maître de sa manœuvre et à capacité de manœuvre restreinte.', 'Personne ne doit gêner un navire handicapé par son tirant d\u2019eau.'] },
+  { n: 'Règle 19', t: 'Visibilité réduite', p: 'Plus de privilégié : chacun réduit sa vitesse au minimum pour gouverner, et évite autant que possible de venir sur bâbord pour un navire sur l\u2019avant du travers (sauf s\u2019il est rattrapé), et de venir vers un navire par le travers ou sur l\u2019arrière.' },
+  { n: 'Règle 25 et définitions', t: 'Voilier au moteur', p: 'Un voilier dont le moteur propulse est un navire à moteur au regard des règles, même voiles hautes. De jour, il le signale par un cône pointe en bas.' },
+];
+$('cGrid').innerHTML = RULES.map(r => '<article class="rcard"><span class="n">' + r.n + '</span><h3>' + r.t + '</h3>' + (r.p ? '<p>' + r.p + '</p>' : '<ul>' + r.l.map(x => '<li>' + x + '</li>').join('') + '</ul>') + '</article>').join('');
+
+// Scènes : vous (magenta) et l'autre navire. Cap en degrés (0 = haut de l'image). vent = d'où il vient.
+const SCENES = [
+  { you: { x: 100, y: 160, h: 0, k: 'moteur' }, oth: { x: 100, y: 40, h: 180, k: 'moteur' }, q: 'Deux navires à moteur se rapprochent de face. Que faites-vous ?', a: 'Chacun vient sur tribord', o: ['Chacun vient sur tribord', 'Vous venez sur bâbord', 'Vous maintenez cap et vitesse', 'Le plus gros s\u2019écarte'], why: 'Règle 14 : face à face, chacun vient sur tribord et on passe bâbord sur bâbord.' },
+  { you: { x: 60, y: 150, h: 0, k: 'moteur' }, oth: { x: 160, y: 80, h: 270, k: 'moteur' }, q: 'Vous êtes au moteur. Un autre navire à moteur arrive par votre tribord, relèvement constant.', a: 'Vous vous écartez, en évitant de passer sur son avant', o: ['Vous vous écartez, en évitant de passer sur son avant', 'Il s\u2019écarte, vous maintenez', 'Vous accélérez pour passer devant', 'Chacun vient sur bâbord'], why: 'Règle 15 : celui qui voit l\u2019autre sur son tribord s\u2019écarte, de préférence en passant derrière.' },
+  { you: { x: 140, y: 150, h: 0, k: 'moteur' }, oth: { x: 40, y: 80, h: 90, k: 'moteur' }, q: 'Vous êtes au moteur. Un navire à moteur arrive par votre bâbord, relèvement constant.', a: 'Il s\u2019écarte ; vous maintenez cap et vitesse en restant vigilant', o: ['Il s\u2019écarte ; vous maintenez cap et vitesse en restant vigilant', 'Vous vous écartez par bâbord', 'Vous stoppez immédiatement', 'Chacun vient sur tribord'], why: 'Règles 15 et 17 : vous êtes privilégié. Vous maintenez, mais devez agir si l\u2019autre ne fait rien.' },
+  { you: { x: 100, y: 170, h: 0, k: 'moteur' }, oth: { x: 100, y: 90, h: 0, k: 'voile', tack: 'td' }, wind: 90, q: 'Vous allez plus vite qu\u2019un voilier devant vous, sur la même route.', a: 'Vous rattrapez : vous vous écartez', o: ['Vous rattrapez : vous vous écartez', 'Le voilier doit se pousser', 'Vous le dépassez par n\u2019importe quel côté sans changer de cap', 'Il est à moteur, il s\u2019écarte'], why: 'Règle 13 : le rattrapant s\u2019écarte, quel que soit le type de navire.' },
+  { you: { x: 60, y: 140, h: 45, k: 'voile', tack: 'bd' }, oth: { x: 150, y: 140, h: 315, k: 'voile', tack: 'td' }, wind: 0, q: 'Deux voiliers au près se rapprochent. Le vent vient du haut de l\u2019image. Vous êtes le voilier magenta.', a: 'Vous êtes bâbord amures : vous vous écartez', o: ['Vous êtes bâbord amures : vous vous écartez', 'Vous êtes tribord amures : il s\u2019écarte', 'Le plus rapide s\u2019écarte', 'Chacun vient sur tribord'], why: 'Règle 12 a : amures différentes, le bâbord amures s\u2019écarte.' },
+  { you: { x: 90, y: 90, h: 90, k: 'voile', tack: 'bd' }, oth: { x: 110, y: 150, h: 90, k: 'voile', tack: 'bd' }, wind: 0, q: 'Deux voiliers sur la même amure, route parallèle qui converge. Vous êtes au vent (plus près du vent).', a: 'Vous êtes au vent : vous vous écartez', o: ['Vous êtes au vent : vous vous écartez', 'Le voilier sous le vent s\u2019écarte', 'Celui de droite s\u2019écarte', 'Personne n\u2019a à s\u2019écarter'], why: 'Règle 12 b : même amure, le voilier au vent s\u2019écarte de celui sous le vent.' },
+  { you: { x: 100, y: 160, h: 0, k: 'voile', tack: 'td' }, oth: { x: 160, y: 70, h: 250, k: 'moteur' }, wind: 90, q: 'Vous êtes sous voiles seules. Un bateau à moteur de plaisance croise votre route.', a: 'Le navire à moteur s\u2019écarte ; vous maintenez', o: ['Le navire à moteur s\u2019écarte ; vous maintenez', 'Vous vous écartez car il vient de tribord', 'Vous venez sur bâbord', 'Le plus grand est privilégié'], why: 'Règle 18 : un navire à moteur s\u2019écarte d\u2019un voilier (hors chenal étroit, dispositif de séparation et navire rattrapé).' },
+  { you: { x: 100, y: 160, h: 0, k: 'voile', tack: 'td', engine: true }, oth: { x: 160, y: 70, h: 250, k: 'moteur' }, wind: 90, q: 'Même situation, mais votre moteur tourne et propulse, voiles hautes.', a: 'Vous êtes un navire à moteur : la règle des navires à moteur s\u2019applique', o: ['Vous êtes un navire à moteur : la règle des navires à moteur s\u2019applique', 'Vous restez un voilier, il s\u2019écarte', 'Personne n\u2019est privilégié', 'Le moteur ne compte que de nuit'], why: 'Un voilier propulsé par son moteur est un navire à moteur. Ici l\u2019autre arrive par votre tribord : vous vous écartez (règle 15). De jour : cône pointe en bas.' },
+  { you: { x: 70, y: 160, h: 20, k: 'voile', tack: 'td' }, oth: { x: 130, y: 70, h: 200, k: 'peche' }, wind: 90, q: 'Vous êtes sous voiles. Un chalutier en pêche (deux cônes réunis par la pointe) fait route vers vous.', a: 'Vous vous écartez du navire en pêche', o: ['Vous vous écartez du navire en pêche', 'Le chalutier s\u2019écarte du voilier', 'Chacun vient sur tribord', 'Vous maintenez cap et vitesse'], why: 'Règle 18 b : un voilier s\u2019écarte d\u2019un navire en train de pêcher.' },
+  { you: { x: 60, y: 150, h: 30, k: 'moteur' }, oth: { x: 130, y: 70, h: 0, k: 'ram' }, q: 'Une drague travaille (boule, losange, boule). Vous êtes au moteur.', a: 'Vous vous écartez : capacité de manœuvre restreinte', o: ['Vous vous écartez : capacité de manœuvre restreinte', 'Elle s\u2019écarte car vous venez de bâbord', 'Vous maintenez cap et vitesse', 'Vous passez au plus près pour gagner du temps'], why: 'Règle 18 : tout le monde s\u2019écarte d\u2019un navire à capacité de manœuvre restreinte ou non maître de sa manœuvre.' },
+  { you: { x: 110, y: 120, h: 340, k: 'voile', tack: 'td' }, oth: { x: 100, y: 30, h: 180, k: 'cargo' }, wind: 90, channel: true, q: 'Dans un chenal étroit balisé, un cargo descend. Vous êtes un voilier de 11 m.', a: 'Vous ne devez pas le gêner et serrez le côté tribord du chenal', o: ['Vous ne devez pas le gêner et serrez le côté tribord du chenal', 'Le cargo à moteur doit s\u2019écarter du voilier', 'Vous tirez des bords au milieu du chenal', 'Vous traversez devant lui'], why: 'Règle 9 : un navire de moins de 20 m ou un voilier ne doit pas gêner un navire qui ne peut naviguer qu\u2019à l\u2019intérieur du chenal.' },
+  { you: { x: 100, y: 120, h: 0, k: 'moteur' }, oth: { x: 160, y: 40, h: 225, k: 'moteur' }, fog: true, q: 'Brume épaisse. Le radar montre un écho sur l\u2019avant tribord, qui se rapproche.', a: 'Vous réduisez votre vitesse et évitez de venir sur bâbord', o: ['Vous réduisez votre vitesse et évitez de venir sur bâbord', 'Vous êtes privilégié, vous maintenez', 'Vous venez franchement sur bâbord', 'Vous accélérez pour sortir de la brume'], why: 'Règle 19 : pas de privilégié en visibilité réduite. Vitesse minimale pour gouverner, et pas de venue sur bâbord pour un navire sur l\u2019avant du travers.' },
+];
+function vessel(v, col, wind) {
+  const t = 'translate(' + v.x + ' ' + v.y + ') rotate(' + v.h + ')';
+  let g = '';
+  if (v.k === 'cargo') g = '<path d="M0 -26 L9 -14 V24 H-9 V-14 Z" fill="' + col + '"/><rect x="-6" y="10" width="12" height="8" fill="#fff"/>';
+  else g = '<path d="M0 -16 C7 -8 7 8 5 14 H-5 C-7 8 -7 -8 0 -16 Z" fill="' + col + '"/>';
+  if (v.k === 'voile') { const lee = v.tack === 'td' ? -1 : 1; g += '<path d="M0 -4 L' + (lee * 9) + ' 12" stroke="#fff" stroke-width="2.5"/>'; if (v.engine) g += '<path d="M-4 18 L4 18 L0 24 Z" fill="#111"/>'; }
+  if (v.k === 'peche') g += '<path d="M-3 -2 L3 -2 L0 3 Z M-3 8 L3 8 L0 3 Z" fill="#111"/>';
+  if (v.k === 'ram') g += '<circle cx="0" cy="-6" r="2.4" fill="#111"/><path d="M0 -2 L3 2 L0 6 L-3 2 Z" fill="#111"/><circle cx="0" cy="10" r="2.4" fill="#111"/>';
+  // vecteur de route
+  g += '<path d="M0 -18 V-34" stroke="' + col + '" stroke-width="2" stroke-dasharray="3 3"/>';
+  return '<g transform="' + t + '">' + g + '</g>';
+}
+function scene(sc) {
+  let s = '';
+  if (sc.channel) s += '<rect x="60" y="0" width="90" height="200" fill="#d4ecf3"/><circle cx="60" cy="60" r="5" fill="#d1392b"/><circle cx="150" cy="60" r="5" fill="#2f9e5b"/><circle cx="60" cy="150" r="5" fill="#d1392b"/><circle cx="150" cy="150" r="5" fill="#2f9e5b"/>';
+  if (sc.wind !== undefined) { const a = sc.wind; s += '<g transform="translate(26 26) rotate(' + a + ')"><path d="M0 -16 V12" stroke="#10232c" stroke-width="2.5"/><path d="M-6 6 L0 14 L6 6" fill="none" stroke="#10232c" stroke-width="2.5"/></g><text x="10" y="56" font-size="11" fill="#10232c">vent</text>'; }
+  s += vessel(sc.oth, '#4d5b63') + vessel(sc.you, '#c2187a');
+  if (sc.fog) s += '<rect width="200" height="200" fill="#ffffff" opacity=".55"/>';
+  return '<svg class="scene" viewBox="0 0 200 200" role="img" aria-label="Situation de rencontre">' + s + '</svg>';
+}
+let cq = [], ci = 0, cgood = 0, cans = false;
+function cShow() {
+  const q = cq[ci]; cans = false;
+  $('cQuizBox').innerHTML = '<div class="quiz"><div class="pic">' + scene(q) + '<span style="font-size:13px;color:var(--quiet)">Vous : en magenta</span></div><div><div class="qhead"><span>Situation ' + (ci + 1) + ' sur ' + cq.length + '</span><span>' + cgood + ' bonne' + (cgood > 1 ? 's' : '') + '</span></div><h3>' + q.q + '</h3><div class="opts">' +
+    q.opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div><div class="why" id="cwhy"></div></div></div>';
+  for (const b of $('cQuizBox').querySelectorAll('.opts button')) b.onclick = () => {
+    if (cans) return; cans = true; const ok = q.opts[+b.dataset.i] === q.a; if (ok) cgood++;
+    for (const x of $('cQuizBox').querySelectorAll('.opts button')) { if (q.opts[+x.dataset.i] === q.a) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }
+    $('cwhy').textContent = (ok ? 'Exact. ' : 'Non. ') + q.why;
+    const nb = document.createElement('button'); nb.className = 'next'; nb.textContent = ci + 1 < cq.length ? 'Situation suivante' : 'Voir le résultat'; nb.onclick = () => { ci++; ci < cq.length ? cShow() : cResult(); }; $('cwhy').after(nb);
+  };
+}
+function cResult() {
+  const score = Math.round(cgood / cq.length * 100), st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['colreg'] || {}; if (!o.best || score > o.best) p['colreg'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('cQuizBox').innerHTML = '<div class="quiz result" style="display:block;margin:auto"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + score + '</div><p>' + cgood + ' situation' + (cgood > 1 ? 's' : '') + ' bien jugée' + (cgood > 1 ? 's' : '') + ' sur ' + cq.length + '.</p><button class="next" id="cagain">Recommencer</button> <a class="next" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 16px;min-height:44px;background:var(--ink);color:var(--bg)" href="index.html">Retour au port</a></div>';
+  $('cagain').onclick = cStart; colregScore();
+}
+function cStart() { cq = shuffle(SCENES).map(s => ({ ...s, opts: shuffle(s.o) })); ci = 0; cgood = 0; cShow(); }
+function cTab(quiz) { $('cLearn').setAttribute('aria-pressed', !quiz); $('cQuiz').setAttribute('aria-pressed', quiz); $('cLearnBox').hidden = quiz; $('cQuizBox').hidden = !quiz; if (quiz) cStart(); }
+$('cLearn').onclick = () => cTab(false); $('cQuiz').onclick = () => cTab(true);
+function colregScore() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['colreg']; $('tocColreg').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
+colregScore(); if (location.hash === '#colreg') showCh('colreg');
 }
 </script>
 </body>

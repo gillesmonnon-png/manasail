@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManaSail · Poste des douanes</title>
+<meta name="claude:search" content="Cours et exercice de clearance pour plaisanciers belges et français : quand faire les formalités de frontière et de douane, ports d'entrée en Belgique et en France, déclaration de navire de plaisance, pavillon Q, système européen d'entrée et de sortie, franchises d'alcool et de tabac, animaux et papiers du bord. Poste des douanes de la plateforme ManaSail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: le douanier sympa du port : précis, calme, sans jargon inutile.
+   IDEA: le comptoir du poste de douane avec ses formulaires et son pavillon Q.
+   PICTURE: une check-list de clearance que l'on coche, puis une traversée où chaque décision compte.
+   COLOUR and TYPE: papier clair, encre bleu nuit, couleurs réglementaires des marques ; Barlow et Barlow Condensed.
+   LAYOUT: bandeau du bureau, sommaire des chapitres, puis la planche de cours ou le quiz. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4ec,#12191d);--card:light-dark(#fffdf8,#1a242a);--ink:light-dark(#14232c,#e9f0f2);--quiet:light-dark(#566a74,#9fb2ba);--line:light-dark(#e2dccb,#2c3b43);--pink:#c2187a;--teal:#0a8f8f;--water:light-dark(#bfe0ea,#1d4655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid #6fd3d3;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar a.back{color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar h1{font:700 26px/1 'Barlow Condensed';margin:0}
+.bar h1 small{display:block;font:500 13px Barlow;color:var(--quiet);margin-top:3px}
+.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;padding:18px max(3vw,14px) 40px;max-width:1240px;margin:0 auto}
+.toc{display:grid;gap:6px;align-content:start;position:sticky;top:12px}
+.toc b{font:600 12.5px Barlow;color:var(--quiet);margin:4px 0}
+.toc span{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card)}
+.toc span.on,.toc .tc.on{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.toc .tc{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14.5px;background:var(--card);color:var(--ink);text-align:left;min-height:44px;align-items:center}
+.free{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#d7f0e2;color:#1f6b40;margin-left:6px;vertical-align:middle}.paid{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#fbe3ef;color:#8a1456;margin-left:6px;vertical-align:middle}
+.toc em{font-style:normal;font-size:12px;color:var(--quiet);white-space:nowrap}
+@media (max-width:820px){.main{grid-template-columns:1fr}.toc{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.hero h2{font:700 clamp(30px,4vw,44px)/1.05 'Barlow Condensed';margin:0 0 8px;text-wrap:balance}
+.hero p{max-width:66ch;color:var(--quiet);margin:0 0 14px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:760px}
+.rule b{color:var(--pink)}
+.tabs{display:flex;gap:6px;margin:6px 0 16px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="bar">
+  <a class="back" href="index.html">← Port</a>
+  <h1>Poste des douanes<small>Clearance, frontières et déclarations</small></h1>
+</header>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 6px;font:700 20px/1.15 'Barlow Condensed'}
+.card p,.card li{font-size:14.5px}.card p{margin:0 0 6px}.card ul{margin:4px 0 0;padding-left:18px}
+.card .k{font-size:12.5px;color:var(--quiet);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14.5px}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}th{color:var(--quiet);font-weight:600}
+.qflag{width:36px;height:26px;background:#f2c200;border:1px solid #9a7a00;border-radius:3px;display:inline-block;vertical-align:middle;margin-right:8px}
+.src{font-size:13px;color:var(--quiet);max-width:760px}
+.src a{color:var(--teal)}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:820px}
+.sc .qhead{display:flex;justify-content:space-between;color:var(--quiet);font-size:14px;margin-bottom:6px}
+.sc h3{margin:0 0 6px;font:700 24px/1.15 'Barlow Condensed'}
+.sc .ctx{color:var(--quiet);margin:0 0 12px}
+.opts{display:grid;gap:8px}
+.opts button{background:color-mix(in srgb,var(--ink) 6%,var(--card));color:var(--ink);text-align:left;font-weight:600;border:1px solid var(--line);min-height:50px}
+.opts button.ok{background:#d7f0e2;border-color:#2f9e5b;color:#16502f}
+.opts button.ko{background:#f8dcd8;border-color:#d1392b;color:#6e1a12}
+.why{margin-top:10px;font-size:14.5px;min-height:1.5em}
+.next{margin-top:12px;background:var(--pink);color:#fff;font-weight:700}
+.route{display:flex;gap:4px;margin:4px 0 14px}.route i{flex:1;height:6px;border-radius:3px;background:var(--line)}.route i.d{background:var(--teal)}.route i.x{background:#d1392b}
+.result{text-align:center}.result .big{font:700 64px/1 'Barlow Condensed'}.result .stars{font-size:40px;color:#d99a12;letter-spacing:4px}
+</style>
+<div class="main">
+  <nav class="toc" aria-label="Chapitres">
+    <b>Chapitres</b>
+    <button class="tc on" data-ch="clear">Clearance : entrer et sortir <em id="tocClear">à faire</em></button>
+    <span>Fiches par pays (UK, NL, ES, IT, GR…) <em>bientôt</em></span>
+    <span>TVA et import d'un bateau <em>bientôt</em></span>
+  </nav>
+  <section id="ch-clear">
+    <div class="hero">
+      <h2>Clearance : entrer et sortir</h2>
+      <p>Ce qu'un chef de bord belge ou français doit faire quand il quitte ou rejoint l'espace Schengen et le territoire douanier de l'Union. Les règles changent souvent : avant chaque traversée, vérifiez la page officielle du pays d'arrivée.</p>
+    </div>
+    <div class="rule"><span class="qflag" aria-hidden="true"></span>La règle d'or : <b>entre pays Schengen de l'Union</b>, pas de formalité, mais les papiers restent à bord. <b>Depuis ou vers un pays hors Schengen</b> (Royaume-Uni, îles Anglo-Normandes, Turquie, Tunisie…), il y a contrôle de frontière <b>et</b> de douane.</div>
+    <div class="tabs"><button id="tLearn" aria-pressed="true">Cours <span class="free">gratuit</span></button><button id="tGame" aria-pressed="false">Traversée Ramsgate → Ostende <span class="paid">Capt'n</span></button></div>
+    <div id="learnBox">
+      <div class="cards">
+        <article class="card"><span class="k">Avant de partir</span><h3>Préparer la clearance</h3><ul><li>Prévenir le pays d'arrivée avec sa déclaration en ligne (délais ci-dessous).</li><li>Au départ du Royaume-Uni : déclarer aussi la sortie à la douane britannique (service en ligne <i>pleasure craft report</i>).</li><li>Liste d'équipage, passeports, papiers du bateau, assurance valable dans la zone.</li><li>Savoir à quel port d'entrée on arrivera, et à quelles heures il est ouvert.</li></ul></article>
+        <article class="card"><span class="k">En approche</span><h3>Pavillon Q et route directe</h3><p>Dès l'entrée dans les eaux territoriales, on fait route directe vers le port d'entrée et on hisse le <b>pavillon Q</b> (jaune) sous la barre de flèche tribord, jusqu'à la clearance.</p><p>On ne débarque personne et rien avant les contrôles.</p></article>
+        <article class="card"><span class="k">Belgique</span><h3>Ports d'entrée et déclaration</h3><p>Arrivée depuis hors Schengen : entrer dans un point de passage frontalier, <b>Anvers, Ostende, Zeebrugge, Nieuport, Gand ou Blankenberge</b>, pendant ses heures d'ouverture.</p><p>Remplir la <b>Pleasure Craft Declaration</b> en ligne de la police fédérale. Nieuport est traité via Ostende, Blankenberge via Zeebrugge.</p></article>
+        <article class="card"><span class="k">France</span><h3>PPF ou port éligible</h3><p>Entrée par un <b>point de passage frontalier</b> (PPF), ou par un port de plaisance éligible rattaché à un PPF (accord entre douane, police aux frontières et ports de plaisance).</p><p>Envoyer au bureau du port le <b>formulaire entrée/sortie</b>, au plus tard <b>24 h avant l'arrivée</b>, et demander l'autorisation d'entrer.</p></article>
+        <article class="card"><span class="k">Depuis le 10 avril 2026</span><h3>Le système d'entrée et de sortie (EES)</h3><p>Les équipiers non européens (Britanniques compris) ne sont plus tamponnés : leur passeport est enregistré, avec empreintes et photo au premier passage. Il faut donc qu'ils se présentent physiquement à un poste de contrôle, à l'entrée comme à la sortie.</p></article>
+        <article class="card"><span class="k">Animaux</span><h3>Chien, chat ou furet à bord</h3><p>Puce électronique, vaccin antirage valable et certificat sanitaire. Depuis le Royaume-Uni, on déclare l'animal et on le présente aux douaniers à l'arrivée.</p></article>
+      </div>
+      <h3 style="font:700 22px 'Barlow Condensed';margin:6px 0">Franchises à l'arrivée d'un pays tiers (par personne)</h3>
+      <div class="card" style="max-width:760px;margin-bottom:16px"><table>
+        <tr><th>Catégorie</th><th>Limite sans déclaration</th></tr>
+        <tr><td>Tabac (17 ans et plus)</td><td>200 cigarettes <b>ou</b> 100 cigarillos <b>ou</b> 50 cigares <b>ou</b> 250 g de tabac</td></tr>
+        <tr><td>Vin tranquille et bière</td><td>4 l de vin <b>et</b> 16 l de bière</td></tr>
+        <tr><td>Autres alcools</td><td>1 l à plus de 22° <b>ou</b> 2 l à 22° ou moins (mousseux, porto…)</td></tr>
+        <tr><td>Autres achats, voie maritime</td><td>430 € par voyageur de 15 ans et plus</td></tr>
+        <tr><td>Argent liquide</td><td>Déclaration obligatoire à partir de 10 000 €</td></tr>
+        <tr><td>Viande, lait, plantes</td><td>Restreints ou interdits : renseignez-vous avant d'embarquer les provisions</td></tr>
+      </table></div>
+      <h3 style="font:700 22px 'Barlow Condensed';margin:6px 0">Les papiers du bord</h3>
+      <div class="card" style="max-width:760px;margin-bottom:16px"><ul>
+        <li>Titre de navigation : lettre de pavillon (BE) ou acte de francisation (FR).</li>
+        <li>Attestation d'assurance couvrant la zone de navigation.</li>
+        <li>Licence de la station radio, et certificat d'opérateur (SRC ou CRR) du chef de bord.</li>
+        <li>Brevet ou permis du chef de bord, passeports ou cartes d'identité de tous.</li>
+        <li>Liste d'équipage signée par le chef de bord.</li>
+        <li>Preuve du paiement de la TVA du bateau, si demandée.</li>
+      </ul></div>
+      <p class="src">Sources officielles à consulter avant chaque traversée : <a href="https://www.police.be/bordercontrol/en/pleasure-craft-declaration" target="_blank" rel="noopener">police fédérale belge, Pleasure Craft Declaration</a> · <a href="https://www.douane.gouv.fr/particuliers/vous-naviguez/vous-naviguez-en-provenance-ou-destination-dun-pays-non-membre-de" target="_blank" rel="noopener">douane française, navigation hors Schengen</a> · <a href="https://www.douane.gouv.fr/fiche/franchises-douanieres-et-fiscales-en-quantites-et-en-valeurs" target="_blank" rel="noopener">douane française, franchises</a> · <a href="https://www.gov.uk/government/publications/sailing-pleasure-craft-to-and-from-the-uk" target="_blank" rel="noopener">GOV.UK, pleasure craft</a>.</p>
+    </div>
+    <div id="gameBox" hidden></div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const STEPS = [
+  { ctx: 'Samedi, Ramsgate. Vous partez demain pour Ostende sur votre voilier belge, avec deux équipiers belges et une amie britannique.', q: 'La veille du départ, que faites-vous ?', o: [['Je déclare la sortie à la douane britannique et je remplis la Pleasure Craft Declaration belge', 1, 'Parfait : on prévient le pays qu\u2019on quitte et celui où l\u2019on arrive.'], ['Rien, Ostende et Ramsgate sont à moins de 70 milles', 0, 'La distance ne change rien : le Royaume-Uni est hors de l\u2019Union et de Schengen.'], ['Je préviens juste la capitainerie d\u2019Ostende par VHF en arrivant', 0, 'La capitainerie ne remplace pas la déclaration à la police des frontières.']] },
+  { ctx: 'Vous préparez le bord.', q: 'Quels documents mettez-vous dans la pochette étanche ?', o: [['Lettre de pavillon, assurance, licence radio, brevet, passeports, liste d\u2019équipage', 1, 'C\u2019est la pochette complète.'], ['Le brevet du skipper suffit', 0, 'Il faut aussi les papiers du bateau et l\u2019identité de chacun.'], ['Les cartes d\u2019identité belges de tout le monde', 0, 'L\u2019équipière britannique a besoin de son passeport, et le bateau de ses propres papiers.']] },
+  { ctx: 'Au dernier moment, un équipier veut embarquer 3 bouteilles de whisky et 2 cartouches de cigarettes achetées au duty free.', q: 'Votre réponse ?', o: [['Une bouteille d\u2019un litre et une cartouche par personne au maximum, sinon on déclare', 1, 'Franchise pays tiers : 1 l à plus de 22° et 200 cigarettes par personne de 17 ans et plus.'], ['Pas de souci, c\u2019est pour la consommation du bord', 0, 'Au-delà des franchises, il faut déclarer et payer, même pour sa consommation.'], ['On cachera le surplus dans les fonds', 0, 'C\u2019est de la contrebande : saisie, amende, et le skipper est responsable.']] },
+  { ctx: 'Vous entrez dans les eaux territoriales belges, à 12 milles de la côte.', q: 'Que faites-vous ?', o: [['Pavillon Q hissé, route directe vers Ostende', 1, 'Le pavillon jaune annonce que le bord n\u2019a pas encore fait sa clearance.'], ['Escale rapide à Nieuport pour le déjeuner, puis Ostende', 0, 'On fait route directe vers le port d\u2019entrée annoncé, sans escale.'], ['Pavillon belge seulement, nous sommes chez nous', 0, 'Le pavillon national ne suffit pas : on hisse le pavillon Q jusqu\u2019aux contrôles.']] },
+  { ctx: 'Approche d\u2019Ostende. Avant d\u2019entrer, vous appelez le port sur la VHF.', q: 'Et une fois amarré ?', o: [['Personne ne débarque ; le chef de bord va au poste frontière avec les papiers', 1, 'On reste à bord jusqu\u2019à la clearance, sauf le skipper qui se présente.'], ['Tout le monde va boire une bière en attendant la police', 0, 'Débarquer avant la clearance est une entrée irrégulière dans Schengen.'], ['On attend que la police vienne d\u2019elle-même', 0, 'C\u2019est au chef de bord de se présenter au poste.']] },
+  { ctx: 'Au poste frontière d\u2019Ostende.', q: 'Votre équipière britannique doit-elle venir ?', o: [['Oui : elle doit être enregistrée en personne dans le système d\u2019entrée et de sortie', 1, 'Depuis avril 2026, les non-Européens sont enregistrés avec empreintes et photo, plus de tampon.'], ['Non, je montre son passeport à sa place', 0, 'L\u2019enregistrement biométrique demande sa présence.'], ['Non, les Britanniques sont dispensés', 0, 'Ils sont justement concernés : le Royaume-Uni est hors Schengen.']] },
+  { ctx: 'Clearance faite. Tampon sur la déclaration, tout est en ordre.', q: 'Et maintenant ?', o: [['On amène le pavillon Q, on garde la déclaration à bord pour le retour', 1, 'Bien joué : vous gardez une trace pour la sortie et en cas de contrôle.'], ['On garde le pavillon Q jusqu\u2019au départ', 0, 'Le pavillon Q s\u2019amène dès que la clearance est faite.'], ['On jette les formulaires, c\u2019est fini', 0, 'Gardez-les : ils servent au retour et en cas de contrôle.']] },
+];
+let i = 0, good = 0, path = [], answered = false;
+function shuffle(a) { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+function show() {
+  const s = STEPS[i], opts = shuffle(s.o); answered = false;
+  $('gameBox').innerHTML = '<div class="sc"><div class="qhead"><span>Étape ' + (i + 1) + ' sur ' + STEPS.length + '</span><span>' + good + ' bonne' + (good > 1 ? 's' : '') + ' décision' + (good > 1 ? 's' : '') + '</span></div><div class="route">' + STEPS.map((_, k) => '<i class="' + (k < path.length ? (path[k] ? 'd' : 'x') : '') + '"></i>').join('') + '</div><p class="ctx">' + s.ctx + '</p><h3>' + s.q + '</h3><div class="opts">' + opts.map((o, k) => '<button data-k="' + k + '">' + o[0] + '</button>').join('') + '</div><div class="why" id="why"></div></div>';
+  for (const b of $('gameBox').querySelectorAll('.opts button')) b.onclick = () => {
+    if (answered) return; answered = true; const o = opts[+b.dataset.k]; path.push(o[1]); if (o[1]) good++;
+    for (const x of $('gameBox').querySelectorAll('.opts button')) { const ox = opts[+x.dataset.k]; if (ox[1]) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }
+    $('why').textContent = (o[1] ? 'Exact. ' : 'Non. ') + o[2];
+    const nb = document.createElement('button'); nb.className = 'next'; nb.textContent = i + 1 < STEPS.length ? 'Continuer la traversée' : 'Voir le bilan'; nb.onclick = () => { i++; i < STEPS.length ? show() : result(); }; $('why').after(nb);
+  };
+}
+function result() {
+  const score = Math.round(good / STEPS.length * 100), st = score >= 90 ? 3 : score >= 70 ? 2 : score >= 50 ? 1 : 0;
+  try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}'); const o = p['clearance'] || {}; if (!o.best || score > o.best) p['clearance'] = { best: score, stars: st, date: Date.now() }; localStorage.setItem('manasail.progress', JSON.stringify(p)); } catch (e) {}
+  $('gameBox').innerHTML = '<div class="sc result"><div class="stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div><div class="big">' + score + '</div><p>' + (score === 100 ? 'Clearance impeccable, bienvenue à Ostende.' : good + ' bonnes décisions sur ' + STEPS.length + '. Relisez le cours et refaites la traversée.') + '</p><button class="next" id="again">Refaire la traversée</button> <a class="next" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;padding:0 16px;min-height:44px;background:var(--ink);color:var(--bg)" href="index.html">Retour au port</a></div>';
+  $('again').onclick = start; tocScore();
+}
+function start() { i = 0; good = 0; path = []; show(); }
+function tab(game) { $('tLearn').setAttribute('aria-pressed', !game); $('tGame').setAttribute('aria-pressed', game); $('learnBox').hidden = game; $('gameBox').hidden = !game; if (game) start(); }
+$('tLearn').onclick = () => tab(false); $('tGame').onclick = () => tab(true);
+function tocScore() { try { const p = JSON.parse(localStorage.getItem('manasail.progress') || '{}')['clearance']; $('tocClear').textContent = p ? '★'.repeat(p.stars) + ' ' + p.best : 'à faire'; } catch (e) {} }
+tocScore();
+window.__douanes = { STEPS };
+</script>
+</body>
+</html>
